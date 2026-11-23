@@ -95,6 +95,16 @@
           </div>
         </div>
       </div>
+      <div class="topbar-divider"></div>
+      <div class="topbar-section">
+        <div class="field">
+          <span class="field-label">Inequality counted per</span>
+          <div class="segmented">
+            <button data-active="true" data-ineq-unit="buildings" type="button" data-tooltip="Original FAVE index: every building counts once; score = access × building-size and district-need weights" data-tooltip-pos="below" aria-label="Count inequality per building (original)">Building</button>
+            <button data-active="false" data-ineq-unit="residents" type="button" data-tooltip="New index: every resident of the urban area counts once; score = plain access. Buildings without residents count zero." data-tooltip-pos="below" aria-label="Count inequality per urban resident (new)">Urban resident</button>
+          </div>
+        </div>
+      </div>
       <div class="topbar-spacer"></div>
       <div class="topbar-section">
         <button class="icon-btn" id="topExportBtn" data-tooltip="Export interface as vector SVG (opens in CorelDraw)" data-tooltip-pos="below" aria-label="Export interface as vector SVG" type="button">${svg('vector', 14)}</button>
@@ -268,7 +278,7 @@
         <button class="close-btn" data-close="poi" type="button">${svg('close', 14)}</button>
       </div>
       <div class="popover-body">
-        <div style="font-size:11px;color:var(--ink-3);line-height:1.5;margin-bottom:10px;">
+        <div data-poi-hint style="font-size:11px;color:var(--ink-3);line-height:1.5;margin-bottom:10px;">
           Select categories and weights (1–10). Map updates live.
         </div>
         ${rows}
@@ -1202,6 +1212,7 @@
     const sym = document.getElementById('poiSymbolsToggle');
     const ssym = document.getElementById('shellPOISymbolsToggle');
     if (sym && ssym) ssym.checked = sym.checked;
+    if (typeof applyWeightLock === 'function') applyWeightLock();
   }
   function wirePOIPopover() {
     const pop = document.getElementById('shellPOIPopover');
@@ -1218,10 +1229,16 @@
         const shellRow = document.querySelector(`#shellPOIPopover .poi-row[data-cat="${cat}"]`);
         if (shellRng) shellRng.disabled = !chk.checked;
         if (shellRow) shellRow.setAttribute('data-checked', chk.checked ? 'true' : 'false');
+        if (typeof applyWeightLock === 'function') applyWeightLock();
       });
     });
     pop.querySelectorAll('.shell-poi-weight').forEach(rng => {
+      // Urban resident unit: the slider is the service's TARGET time (min).
+      rng.addEventListener('change', () => {
+        if (typeof handleTargetSlider === 'function') handleTargetSlider(rng, 'change');
+      });
       rng.addEventListener('input', () => {
+        if (typeof handleTargetSlider === 'function' && handleTargetSlider(rng, 'input')) return;
         const cat = rng.dataset.cat;
         const legacy = document.querySelector(`.poi-weight[data-cat="${cat}"]`);
         if (legacy) {
@@ -1341,6 +1358,11 @@
       }
     });
     document.getElementById('topHelpBtn')?.addEventListener('click', toggleHelpModal);
+    document.querySelectorAll('.fave-topbar .segmented [data-ineq-unit]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (typeof setInequalityUnit === 'function') setInequalityUnit(b.dataset.ineqUnit, { recompute: true });
+      });
+    });
     document.querySelectorAll('.fave-topbar .segmented [data-model]').forEach(b => {
       b.addEventListener('click', () => {
         document.querySelectorAll('.fave-topbar .segmented [data-model]').forEach(x => x.setAttribute('data-active', 'false'));

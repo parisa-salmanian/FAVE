@@ -143,6 +143,20 @@ const TRANSIT_NEAREST_STOPS_K = 3;     // candidate stops to consider each end
 // 0 disables it; 0.5 ~ deprived areas count up to ~2.3x, affluent down to ~0.43x.
 const EPI_SOCIO_STRENGTH = 0.5;        // on by default so demographics affect Gini
 const EPI_DEMOGRAPHICS_ENABLED = true;
+
+// "Inequality counted per: Urban resident" — default TARGET travel time (minutes)
+// per service: the user's priority, set per service with the POI sliders. Shorter
+// target = higher priority. Not a national standard (Sweden has none for these
+// services); a planner-adjustable starting point, report results + sensitivity.
+const SERVICE_TARGET_MIN_DEFAULT = {
+  grocery: 10, kindergarten: 10,
+  school_primary: 15, healthcare_center: 15,
+  pharmacy: 20, school_high: 20,
+  dentistry: 30, veterinary: 30,
+  hospital: 45, university: 45,
+};
+const SERVICE_TARGET_MIN_FALLBACK = 20;
+const SERVICE_TARGET_SLIDER = { min: 5, max: 60, step: 5 };
 const IF_CITY_REFERENCE_SPEED_KMH = IF_CITY_MODE_SPEED_KMH.walking;
 
 // HEX/MEZO/PARALLEL/WHATIF constants (moved from main.js residual)

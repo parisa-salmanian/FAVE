@@ -317,7 +317,12 @@
       }
     }
 
-    renderCategoryBars(selected.byCat || null, selected.byCatDist || null);
+    if (typeof fairCleanEquity !== 'undefined' && fairCleanEquity && selected.kind === 'building'
+        && (selected.byCatTime || selected.uncounted)) {
+      renderTargetBars(selected.byCatTime, selected.uncounted);
+    } else {
+      renderCategoryBars(selected.byCat || null, selected.byCatDist || null);
+    }
     renderAccess2sfcaBars();
     renderDemographics();
     restoreScroll();
@@ -477,6 +482,34 @@
         <div class="bar-track"><div class="bar-fill" style="width:${Number.isFinite(a.overall) ? Math.max(2, Math.min(100, a.overall * 100)) : 0}%"></div></div>
         <span class="num">${overall}</span>
       </div>` + rowsHtml.join('');
+  }
+
+  // Urban resident unit: each selected service's travel time against its target.
+  // Bar = time / (2 x target), so the bar's middle is the target.
+  function renderTargetBars(byCatTime, uncounted) {
+    const host = document.getElementById('inspCategoryBars');
+    if (!host) return;
+    if (uncounted) {
+      host.innerHTML = '<div class="empty">Not counted: this building has no residents, or lies outside the urban area.</div>';
+      return;
+    }
+    const cats = pickActiveCategories();
+    host.innerHTML = cats.map(cat => {
+      const label = POI_LABEL[cat] || cat;
+      const v = byCatTime ? byCatTime[cat] : null;
+      if (!v) return '';
+      const ok = Number.isFinite(v.t) && v.t <= v.target;
+      const w = Number.isFinite(v.t) ? Math.max(2, Math.min(100, (v.t / (2 * v.target)) * 100)) : 100;
+      const tStr = Number.isFinite(v.t) ? `${Math.round(v.t)} min` : 'none';
+      const fillBg = ok ? 'var(--fair-4, #7bd36b)' : 'var(--fair-0, #5b3c88)';
+      return `
+        <div class="bar-row cat-row" title="${label}: ${tStr}, target ${v.target} min">
+          <span class="label"><img src="assets/icons/legend-${cat}.svg" alt="" class="label-icon" aria-hidden="true">${label}</span>
+          <div class="bar-track" style="position:relative"><div class="bar-fill" style="width:${w}%;background:${fillBg}"></div><div style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink-3,#888)"></div></div>
+          <span class="dist">${tStr} / ${v.target}′</span>
+          <span class="num">${ok ? 'within' : 'beyond'}</span>
+        </div>`;
+    }).join('') || '<div class="empty">No travel times for the selected services.</div>';
   }
 
   function renderCategoryBars(byCat, byCatDist) {
@@ -655,6 +688,11 @@
       ? currentCategoryGiniTrue : null;
     const giniTrueVal = (isFairActive && catGiniTrue != null) ? catGiniTrue : null;
     setText('metricGiniTrue', giniTrueVal != null ? fmt(giniTrueVal) : '—');
+    const ci = (isFairActive && typeof fairnessModel !== 'undefined' && fairnessModel === 'ifcity'
+      && typeof currentConcentrationIndex !== 'undefined' && Number.isFinite(currentConcentrationIndex))
+      ? currentConcentrationIndex : null;
+    if (typeof applyTravelTimeOverallMetric === 'function') applyTravelTimeOverallMetric();
+    setText('metricConcIndex', ci != null ? (ci > 0 ? '+' : '') + fmt(ci) : '—');
     setText('metricPois', String(poiCount));
     setText('metricUnitsLabel', unitsLabel);
     setText('metricCells', String(unitsCount));
@@ -745,11 +783,14 @@
       // Per-category breakdown — fair_multi has shape { cat: { score, dist_m, time_min } }
       const byCat = {};
       const byCatDist = {};   // raw network distance (m) to nearest of each cat
+      const byCatTime = {};   // { cat: { t: minutes, target: minutes } } (Urban resident unit)
       if (props.fair_multi && typeof props.fair_multi === 'object') {
         for (const k of Object.keys(props.fair_multi)) {
           const v = props.fair_multi[k];
           if (v && Number.isFinite(v.score)) byCat[k] = v.score;
           if (v && Number.isFinite(v.dist_m)) byCatDist[k] = v.dist_m;
+          // Urban resident unit: travel minutes vs this service's target.
+          if (v && Number.isFinite(v.target_min)) byCatTime[k] = { t: v.time_min, target: v.target_min };
         }
       }
       const name = props.name || props.namn
@@ -764,6 +805,8 @@
         gravity: props.__ifcity?.utility,
         byCat: Object.keys(byCat).length ? byCat : null,
         byCatDist: Object.keys(byCatDist).length ? byCatDist : null,
+        byCatTime: Object.keys(byCatTime).length ? byCatTime : null,
+        uncounted: !!props.fair?.uncounted,
         a2s: null,
         a2sPending: true,
         a2sSource: buildingFeat,

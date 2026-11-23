@@ -5,6 +5,9 @@
 
 const DR_SELECTION_COLOR_DEFAULT = [241, 105, 19];  // default selection highlight (#f16913)
 const BACKDROP_COLOR = [118, 134, 156];   // muted slate-blue for context buildings
+// Buildings NOT counted by the "Urban resident" inequality unit (no residents or
+// outside urban DeSOs): faded neutral grey so the map shows only what the index counts.
+const FAIR_UNCOUNTED_COLOR = [205, 205, 205, 22];   // near-background, no colour
 const DEFAULT_BUILDING_COLOR = [140, 170, 198]; // cool slate-blue (clean contrast on gray basemap)
 const DR_UNSELECTED_COLOR = [180, 180, 180];
 const DR_DOT_SIZE_BY_MODE = {

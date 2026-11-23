@@ -210,6 +210,29 @@ areas read as more unfair (closer to how planners assess equity):
   `epiBuildingNeedMap` (needZ) + `epiBuildingPopMap`. `models/fairness.js` applies
   `socioWeight = needWeightFromZ(needZ, EPI_SOCIO_STRENGTH)` (default 0.5, on by
   default) in the benefit product. Effect on Växjö walking: Gini 0.061 → 0.130.
+- KNOWN ISSUE (found 2026-11-22): multiplying the BENEFIT by socioWeight (>1 in
+  deprived DeSOs) makes deprived, poorly served areas look BETTER served
+  (Stockholm grocery: most deprived fifth of DeSOs 0.78 → 1.39 of the city mean);
+  Gini rises only from the added spread. demandWeight has the same structure, and
+  the original index counts every non-accessory building once, including the
+  zero-resident buildings outside the kommun (Malmö/Göteborg/Stockholm extracts).
+- "Inequality counted per" control in the top bar (shell.js; branch
+  fix/clean-equity-model; state `fairCleanEquity`, `setInequalityUnit`):
+  "Building" = original index above (unchanged). "Urban resident" = new index:
+  per building, for each selected service, travel time (nearest-facility network
+  metres / mode speed; transit = stop-network time; `travelMinutesFromDistOut`)
+  divided by that service's TARGET time (`serviceTargetMin`, defaults
+  `SERVICE_TARGET_MIN_DEFAULT` in config.js, set with the POI sliders in minutes);
+  ONE service selected: value = time / target (legend in minutes); SEVERAL: value = number of selected services beyond target (no route counts as beyond), 5 classes with step ceil(n/5) (`missedClassLevel`). Non-compensatory either way. Weighted by
+  synthetic residents of URBAN DeSOs (SCB code letter C; what-if mock buildings
+  use `__mockCapacity`). GE(2)/Gini resident-weighted on that ratio; CI =
+  −concentration index of it by DeSO income (> 0 = access favours richer, same
+  sign meaning as the Building unit's CI on benefits). Headline box: one service "Within target" (% residents); several "Beyond target" (mean count of n). Map:
+  fixed classes `TRAVEL_TIME_CLASSES` (≤½, ≤1, ≤1.5, ≤2, >2 × target); `fair.score`
+  holds the class level so colorFromScore gives the class colour; uncounted
+  buildings get `fair.uncounted`, draw `FAIR_UNCOUNTED_COLOR` (near background)
+  and lie flat. Legend (vertical list in words, tab renamed "Access", scale row hidden, "Not counted" entry), headline box, slider modes live in views/travelTimeLegend.js; inspector shows minutes vs target per service (renderTargetBars). Weighted Gini/GE/CI helpers
+  match the Python port in ~/Projects/FAVE_novelty_notes/scripts to 6 decimals.
 ## Synthetic per-building population (EpiCity dasymetric model)
 
 The demand side of fairness/2SFCA needs residents *per building*, but SCB only

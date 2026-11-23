@@ -218,6 +218,7 @@ function transitionBuildingColor(props) {
   const prev = props?.__prevScore;
   const curr = props?.fair?.score ?? props?.fair_overall?.score ?? null;
   if (!Number.isFinite(prev) || !Number.isFinite(curr)) {
+    if (props?.fair?.uncounted || props?.fair_overall?.uncounted) return FAIR_UNCOUNTED_COLOR;
     return Number.isFinite(curr) ? colorFromScore(curr) : [160, 160, 160];
   }
   const { flashAmount, colorT } = transitionBlendState();
@@ -899,6 +900,125 @@ function generalizedEntropy(values, alpha = IF_CITY_ALPHA) {
   return term / (n * alpha * (alpha - 1));
 }
 
+// ---- Urban resident unit: travel time against a per-service target ----
+// Fixed classes of TRAVEL TIME / TARGET TIME (upper bounds) shared by map + legend:
+// <= 1/2 target, <= target, <= 1.5x, <= 2x, > 2x.
+const TRAVEL_TIME_CLASSES = [0.5, 1, 1.5, 2];
+function serviceTargetFor(cat) {
+  const t = (typeof serviceTargetMin !== 'undefined') ? serviceTargetMin[cat] : undefined;
+  return Number.isFinite(t) && t > 0 ? t : (SERVICE_TARGET_MIN_DEFAULT[cat] ?? SERVICE_TARGET_MIN_FALLBACK);
+}
+// Several services: colour = number of selected services beyond their target,
+// in 5 classes whose step grows with the number selected (step = ceil(n/5)):
+// n <= 5 -> 0 | 1 | 2 | 3 | 4+;  n = 10 -> 0 | 1-2 | 3-4 | 5-6 | 7+.
+function missedClassStep(nServices) { return Math.max(1, Math.ceil(nServices / 5)); }
+// Colour level of the 5 classes, best -> worst. Not evenly spaced: chosen at
+// equal perceptual (CIELAB) distance along d3.interpolateCool, whose green end
+// changes little (even steps made "all within" and the next class look alike:
+// dE 31.6 -> now >= 38.8 for every neighbouring pair).
+const ACCESS_CLASS_LEVELS = [1, 0.668, 0.487, 0.315, 0];
+function missedClassLevel(missed, nServices) {
+  if (!Number.isFinite(missed)) return NaN;
+  if (missed <= 0) return ACCESS_CLASS_LEVELS[0];
+  const k = Math.min(4, Math.ceil(missed / missedClassStep(nServices)));
+  return ACCESS_CLASS_LEVELS[k];
+}
+// One service: class level 1 (<= 1/2 target) .. 0 (> 2x target).
+function travelTimeClassLevel(ratio) {
+  if (!Number.isFinite(ratio)) return NaN;
+  let k = TRAVEL_TIME_CLASSES.findIndex(b => ratio <= b);
+  if (k < 0) k = TRAVEL_TIME_CLASSES.length;
+  return ACCESS_CLASS_LEVELS[k];
+}
+// Minutes to the nearest facility from ifCityAccessibilityForBuilding's `out`:
+// network metres / mode speed (walk 5, cycle 15, drive 40 km/h); straight-line
+// fallback x the mode's detour factor; transit = the stop-network effective km
+// expressed at walking speed (access walk + wait + ride + egress).
+function travelMinutesFromDistOut(out, mode = FAIRNESS_TRAVEL_MODE_DEFAULT) {
+  const m = normalizeTravelMode(mode);
+  if (m === 'transit') {
+    return Number.isFinite(out?.effKm) ? (out.effKm / IF_CITY_REFERENCE_SPEED_KMH) * 60 : NaN;
+  }
+  if (!Number.isFinite(out?.distM)) return NaN;
+  const speed = IF_CITY_MODE_SPEED_KMH[m] ?? IF_CITY_REFERENCE_SPEED_KMH;
+  const km = (out.distM / 1000) * (out.net ? 1 : (IF_CITY_MODE_DETOUR_FACTOR[m] ?? 1));
+  return (km / speed) * 60;
+}
+
+// ---- Weighted inequality helpers (weights = residents) ----
+// Weighted Gini: sum_i sum_k w_i w_k |x_i - x_k| / (2 W^2 mu). Exact, O(n log n).
+function weightedGini(values, weights) {
+  const idx = [];
+  for (let i = 0; i < values.length; i++) {
+    const w = weights[i];
+    if (Number.isFinite(values[i]) && Number.isFinite(w) && w > 0) idx.push(i);
+  }
+  if (!idx.length) return NaN;
+  idx.sort((a, b) => values[a] - values[b]);
+  let W = 0, WX = 0, sumAbs = 0;
+  for (const i of idx) {
+    const x = values[i], w = weights[i];
+    sumAbs += 2 * w * (x * W - WX);   // pairs with every smaller value, both orders
+    W += w; WX += w * x;
+  }
+  const mu = WX / W;
+  return mu > 0 ? sumAbs / (2 * W * W * mu) : 0;
+}
+
+// Weighted GE(alpha); alpha = 2 is half the squared coefficient of variation.
+function weightedGeneralizedEntropy(values, weights, alpha = IF_CITY_ALPHA) {
+  let W = 0, WX = 0;
+  for (let i = 0; i < values.length; i++) {
+    const w = weights[i];
+    if (Number.isFinite(values[i]) && Number.isFinite(w) && w > 0) { W += w; WX += w * values[i]; }
+  }
+  if (!(W > 0)) return NaN;
+  const mu = WX / W;
+  if (!(mu > 0)) return 0;
+  let s = 0;
+  for (let i = 0; i < values.length; i++) {
+    const w = weights[i];
+    if (!(Number.isFinite(values[i]) && Number.isFinite(w) && w > 0)) continue;
+    const r = Math.max(values[i], 1e-12) / mu;
+    if (alpha === 0) s += w * Math.log(1 / r);
+    else if (alpha === 1) s += w * r * Math.log(r);
+    else s += w * (Math.pow(r, alpha) - 1);
+  }
+  if (alpha === 0 || alpha === 1) return s / W;
+  return s / (W * alpha * (alpha - 1));
+}
+
+// Concentration index (health-economics standard): C = 2 cov_w(x, R) / mu, where
+// R is each unit's fractional rank by income (ties share their mid-rank).
+// C > 0: x concentrated among RICHER; C < 0: among POORER. Range -1..1.
+function concentrationIndex(values, weights, income) {
+  const idx = [];
+  for (let i = 0; i < values.length; i++) {
+    const w = weights[i];
+    if (Number.isFinite(values[i]) && Number.isFinite(w) && w > 0 && Number.isFinite(income[i])) idx.push(i);
+  }
+  if (idx.length < 2) return NaN;
+  idx.sort((a, b) => income[a] - income[b]);
+  let W = 0;
+  for (const i of idx) W += weights[i];
+  const R = new Float64Array(values.length);
+  let before = 0;
+  for (let s = 0; s < idx.length;) {
+    let e = s, wg = 0;
+    while (e < idx.length && income[idx[e]] === income[idx[s]]) { wg += weights[idx[e]]; e++; }
+    const r = (before + wg / 2) / W;
+    for (let t = s; t < e; t++) R[idx[t]] = r;
+    before += wg; s = e;
+  }
+  let mx = 0, mr = 0;
+  for (const i of idx) { mx += weights[i] * values[i]; mr += weights[i] * R[i]; }
+  mx /= W; mr /= W;
+  if (!(mx > 0)) return NaN;
+  let cov = 0;
+  for (const i of idx) cov += weights[i] * (values[i] - mx) * (R[i] - mr);
+  return 2 * (cov / W) / mx;
+}
+
 // Refresh the inequality readouts (metric strip + inspector City overview) from
 // the per-building scores currently on the features. The ifcity/Gravity path
 // sets currentCategoryGini/…True itself from its raw benefits; the legacy
@@ -1005,7 +1125,7 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
           const v = Number.isFinite(r.vals?.[i]) ? r.vals[i] : 1;
           sum += rho * v * Math.exp(-kappa * ifCityNetworkDistanceForMode(dm / 1000, mode));
         }
-        if (out) out.distM = Number.isFinite(r.dists[0]) ? r.dists[0] : NaN;
+        if (out) { out.distM = Number.isFinite(r.dists[0]) ? r.dists[0] : NaN; out.net = true; }
         return sum;
       }
       const detour = Number.isFinite(netCtx.detour?.[cat]) ? netCtx.detour[cat] : ROUTING_DETOUR_DEFAULT;
@@ -1032,7 +1152,7 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
       if (Number.isFinite(d0)) sum += rho * v0 * Math.exp(-kappa * ifCityNetworkDistanceForMode(d0 / 1000, mode));
       if (Number.isFinite(d1)) sum += rho * v1 * Math.exp(-kappa * ifCityNetworkDistanceForMode(d1 / 1000, mode));
       if (Number.isFinite(d2)) sum += rho * v2 * Math.exp(-kappa * ifCityNetworkDistanceForMode(d2 / 1000, mode));
-      if (out) out.distM = Number.isFinite(d0) ? d0 : NaN;
+      if (out) { out.distM = Number.isFinite(d0) ? d0 : NaN; out.net = true; }
       return sum;
     }
     // No baked row for this building (a what-if mock building, or a centroid the
@@ -1055,7 +1175,7 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
       if (Number.isFinite(d0)) sum += rho * v0 * Math.exp(-kappa * ifCityNetworkDistanceForMode(d0 / 1000, mode));
       if (Number.isFinite(d1)) sum += rho * v1 * Math.exp(-kappa * ifCityNetworkDistanceForMode(d1 / 1000, mode));
       if (Number.isFinite(d2)) sum += rho * v2 * Math.exp(-kappa * ifCityNetworkDistanceForMode(d2 / 1000, mode));
-      if (out) out.distM = Number.isFinite(d0) ? d0 : NaN;
+      if (out) { out.distM = Number.isFinite(d0) ? d0 : NaN; out.net = true; }
       return sum;
     }
   }
@@ -1096,7 +1216,11 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
     const v = Number.isFinite(p2.v) ? p2.v : 1;
     sum += rho * v * Math.exp(-kappa * effKm(p2, d2));
   }
-  if (out) out.distM = Number.isFinite(d0) ? d0 : NaN;
+  if (out) {
+    out.distM = Number.isFinite(d0) ? d0 : NaN;
+    out.net = false;
+    out.effKm = p0 ? effKm(p0, d0) : NaN;   // walking-equivalent km (transit: real stop network)
+  }
   return sum;
 }
 
@@ -1596,6 +1720,31 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
     } catch { netCats = null; netExtras = null; netDetour = null; }
   }
 
+  // Inequality-unit inputs. Urban resident unit (fairCleanEquity): resident
+  // weight and travel time / target of the worst selected service per building.
+  // DeSO income per building feeds the concentration index in both units.
+  const ineqWeights = fairCleanEquity ? new Float64Array(len) : null;
+  const ineqRatio = fairCleanEquity ? new Float64Array(len).fill(NaN) : null;
+  const ineqWorstCat = fairCleanEquity ? new Array(len).fill(null) : null;
+  // Several services: number of selected services beyond their target, + which.
+  const ineqMissed = fairCleanEquity ? new Float64Array(len).fill(NaN) : null;
+  const ineqMissedCats = fairCleanEquity ? new Array(len).fill(null) : null;
+  const singleService = catList.length === 1;
+  const ineqIncome = new Float64Array(len).fill(NaN);
+  const popMapForIneq = (typeof synthBuildingPopMap !== 'undefined' && synthBuildingPopMap && synthBuildingPopMap.size)
+    ? synthBuildingPopMap
+    : ((typeof epiBuildingPopMap !== 'undefined' && epiBuildingPopMap && epiBuildingPopMap.size) ? epiBuildingPopMap : null);
+  const desoMapForIneq = (typeof epiBuildingDesoMap !== 'undefined' && epiBuildingDesoMap && epiBuildingDesoMap.size)
+    ? epiBuildingDesoMap : null;
+  let desoIncome = null;
+  if (typeof EPI_DEMO !== 'undefined' && EPI_DEMO?.features?.length) {
+    desoIncome = new Map();
+    for (const df of EPI_DEMO.features) {
+      const p = df.properties || {};
+      if (p.deso && Number.isFinite(p.income)) desoIncome.set(p.deso, p.income);
+    }
+  }
+
   for (let batchStart = 0; batchStart < len; batchStart += BATCH) {
     const batchEnd = Math.min(batchStart + BATCH, len);
     for (let featIdx = batchStart; featIdx < batchEnd; featIdx++) {
@@ -1618,6 +1767,8 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
       if (updateUI) delete props.fair;
 
       let utility = 0;
+      let worstRatio = -Infinity, worstCat = null;   // Urban resident unit
+      let missed = 0, nSvc = 0; const missedCats = [];
       for (const cat of catList) {
         const arr = catToPOI[cat] || [];
         if (!arr.length) continue;
@@ -1628,6 +1779,19 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
         // dist_m = raw distance to the nearest POI (network metres for walk/cycle/
         // drive, straight-line otherwise) → feeds the inspector distance line.
         fm[cat] = { access, score: 0, dist_m: Number.isFinite(distOut.distM) ? distOut.distM : null };
+        if (fairCleanEquity) {
+          // Each service is compared with ITS target time; the service that misses
+          // its target the most sets the building's value (non-compensatory).
+          const tMin = travelMinutesFromDistOut(distOut, fairnessTravelMode);
+          const target = serviceTargetFor(cat);
+          const ratio = Number.isFinite(tMin) ? tMin / target : NaN;
+          fm[cat].time_min = Number.isFinite(tMin) ? tMin : null;
+          fm[cat].target_min = target;
+          if (Number.isFinite(ratio) && !(ratio <= worstRatio)) { worstRatio = ratio; worstCat = cat; }
+          nSvc++;
+          // No reachable facility (NaN) counts as beyond target.
+          if (!(ratio <= 1)) { missed++; missedCats.push(cat); }
+        }
         accessByCat[cat][featIdx] = access;
         const weight = Number.isFinite(weightsByCat[cat]) ? weightsByCat[cat] : 1;
         utility += weight * access;
@@ -1677,8 +1841,33 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
         }
       }
 
-      const benefit = Math.max(0, benefitRaw) * equityWeight * demandWeight * needWeight * socioWeight;
+      // Urban resident unit: plain access (population enters as an index WEIGHT,
+      // deprivation via the concentration index) — multiplying the benefit by
+      // need made deprived, poorly served areas look better served.
+      const benefit = fairCleanEquity
+        ? Math.max(0, benefitRaw)
+        : Math.max(0, benefitRaw) * equityWeight * demandWeight * needWeight * socioWeight;
       benefits.push(benefit);
+      const desoOfB = desoMapForIneq ? desoMapForIneq.get(featIdx) : null;
+      {
+        const inc = desoOfB && desoIncome ? desoIncome.get(desoOfB) : undefined;
+        ineqIncome[featIdx] = Number.isFinite(inc) ? inc : NaN;
+      }
+      if (fairCleanEquity) {
+        ineqRatio[featIdx] = Number.isFinite(worstRatio) ? worstRatio : NaN;
+        ineqWorstCat[featIdx] = worstCat;
+        ineqMissed[featIdx] = nSvc > 0 ? missed : NaN;
+        ineqMissedCats[featIdx] = missedCats;
+        let resW = 0;
+        if (props.__whatIfMock && Number.isFinite(props.__mockCapacity) && props.__mockCapacity > 0) {
+          resW = props.__mockCapacity;              // what-if housing: estimated residents
+        } else if (popMapForIneq) {
+          resW = popMapForIneq.get(featIdx) || 0;   // synthetic residents (0 = no dwelling)
+        }
+        // Urban residents only: DeSOs with SCB urban code letter C (5th char).
+        if (!props.__whatIfMock && !(typeof desoOfB === 'string' && desoOfB.charAt(4) === 'C')) resW = 0;
+        ineqWeights[featIdx] = resW;
+      }
 
       // FIX: always expose per-category data. fm holds {access, score} per category;
       // the headline (setOverall) path used to skip this assignment, so the
@@ -1695,7 +1884,16 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
     }
   }
 
-  const scores = normalizeBenefitsToScores(benefits, fairnessTravelMode, true);
+  // Urban resident unit: the map shows only the population the index counts.
+  // Buildings with weight 0 (no residents / outside urban DeSOs) are stamped
+  // `uncounted` (drawn near-background and flat, score NaN).
+  // Value the map + index use: one service -> time / target; several ->
+  // number of services beyond target.
+  const unitValue = fairCleanEquity ? (singleService ? ineqRatio : ineqMissed) : null;
+  const isCounted = (i) => !fairCleanEquity
+    || (ineqWeights && ineqWeights[i] > 0 && Number.isFinite(unitValue[i]));
+  const maskUncounted = (arr) => fairCleanEquity ? arr.map((v, i) => (isCounted(i) ? v : NaN)) : arr;
+  const scores = normalizeBenefitsToScores(maskUncounted(benefits), fairnessTravelMode, true);
   // Second pass: normalise each category's accessibility array to 0..1
   // using the same logic as the overall benefit. This is the fix for
   // fair_multi[cat].score sometimes exceeding 1 (or even 2 in car mode).
@@ -1704,7 +1902,7 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
     const raw = accessByCat[cat] || [];
     // normalizeBenefitsToScores ignores non-finite / non-positive values
     // and clamps to 0..1, so it is a safe drop-in for raw IF-City access.
-    normByCat[cat] = normalizeBenefitsToScores(raw, fairnessTravelMode);
+    normByCat[cat] = normalizeBenefitsToScores(maskUncounted(raw), fairnessTravelMode);
   }
   // FIX: always normalize per-category access into .score (0..1). Previously gated
   // behind updateUI, so the headline setOverall compute left every per-category
@@ -1723,12 +1921,24 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
   let idx = 0;
   for (const f of baseCityFC.features) {
     const props = f.properties || (f.properties = {});
-    const score = scores[idx++] ?? 0;
+    const i = idx++;
+    const counted = isCounted(i);
+    // Urban resident unit: colour = FIXED class of time/target (no percentile
+    // stretch); score holds the class level so every existing colour and
+    // aggregation path keeps working (colorFromScore(level) = class colour).
+    const score = !counted ? NaN
+      : (fairCleanEquity
+        ? (singleService ? travelTimeClassLevel(ineqRatio[i]) : missedClassLevel(ineqMissed[i], catList.length))
+        : (scores[i] ?? 0));
     if (updateUI) {
-      props.fair = { cat: catList.length > 1 ? 'mix' : catList[0], score };
+      const cat = catList.length > 1 ? 'mix' : catList[0];
+      props.fair = !counted ? { cat, score, uncounted: true }
+        : (fairCleanEquity ? { cat, score, target_ratio: ineqRatio[i], worst_cat: ineqWorstCat[i],
+                               missed: ineqMissed[i], missed_cats: ineqMissedCats[i] }
+                           : { cat, score });
     }
     if (setOverall) {
-      props.fair_overall = { score };
+      props.fair_overall = counted ? { score } : { score, uncounted: true };
     }
   }
 
@@ -1748,12 +1958,46 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
   const benefitsForInequality = (typeof isAccessoryBuilding === 'function')
     ? benefits.filter((_, i) => !isAccessoryBuilding(baseCityFC.features[i]?.properties))
     : benefits;
-  const inequality = generalizedEntropy(benefitsForInequality, IF_CITY_ALPHA);
+  let inequality, giniTrue, concIndex = null, withinTarget = NaN, missedMean = NaN;
+  if (fairCleanEquity) {
+    // Urban resident unit: resident-weighted GE(2)/Gini of the same value the
+    // map shows (one service: time / target; several: services beyond target).
+    // It is a burden, so its CI is negated: CI > 0 still means access favours
+    // richer residents.
+    const wCounted = Float64Array.from(ineqWeights, (w, i) => (Number.isFinite(unitValue[i]) ? w : 0));
+    inequality = weightedGeneralizedEntropy(unitValue, wCounted, IF_CITY_ALPHA);
+    giniTrue = weightedGini(unitValue, wCounted);
+    const ciBurden = concentrationIndex(unitValue, wCounted, ineqIncome);
+    concIndex = Number.isFinite(ciBurden) ? -ciBurden : NaN;
+    // Headlines: share of residents with every selected service within target;
+    // mean number of selected services beyond target.
+    let sw = 0, swIn = 0, swMiss = 0, nCounted = 0;
+    for (let i = 0; i < len; i++) {
+      if (wCounted[i] > 0) {
+        nCounted++; sw += wCounted[i];
+        if (ineqMissed[i] === 0) swIn += wCounted[i];
+        if (Number.isFinite(ineqMissed[i])) swMiss += wCounted[i] * ineqMissed[i];
+      }
+    }
+    withinTarget = sw > 0 ? swIn / sw : NaN;
+    missedMean = sw > 0 ? swMiss / sw : NaN;
+    if (updateUI) currentUncountedShare = len ? 1 - nCounted / len : null;
+  } else {
+    inequality = generalizedEntropy(benefitsForInequality, IF_CITY_ALPHA);
+    // True bounded Gini (0..1) on the same benefits — shown beside GE(2) in the UI.
+    // NB the model OPTIMISES GE(2) (more sensitive to deep deficits); Gini is a
+    // familiar companion readout, not what the policy reasoning uses.
+    giniTrue = (typeof gini === 'function') ? gini(benefitsForInequality) : NaN;
+    // CI on the original unit: every non-accessory building counts once
+    // (buildings outside the DeSO map have no income: left out of the CI only).
+    const bw = new Float64Array(len);
+    for (let i = 0; i < len; i++) {
+      const p = baseCityFC.features[i]?.properties;
+      bw[i] = (typeof isAccessoryBuilding === 'function' && isAccessoryBuilding(p)) ? 0 : 1;
+    }
+    concIndex = concentrationIndex(benefits, bw, ineqIncome);
+  }
   const giniCoeff = inequality;
-  // True bounded Gini (0..1) on the same benefits — shown beside GE(2) in the UI.
-  // NB the model OPTIMISES GE(2) (more sensitive to deep deficits); Gini is a
-  // familiar companion readout, not what the policy reasoning uses.
-  const giniTrue = (typeof gini === 'function') ? gini(benefitsForInequality) : NaN;
   // Bump the recolor tick on every compute (overall *or* per-category) so
   // deck.gl's updateTriggers re-evaluate getFillColor.
   fairRecolorTick++;
@@ -1784,10 +2028,15 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
   if (updateUI) {
     currentCategoryGini = Number.isFinite(giniCoeff) ? giniCoeff : null;
     currentCategoryGiniTrue = Number.isFinite(giniTrue) ? giniTrue : null;
+    currentConcentrationIndex = Number.isFinite(concIndex) ? concIndex : null;
+    currentWithinTarget = Number.isFinite(withinTarget) ? withinTarget : null;
+    currentMissedMean = Number.isFinite(missedMean) ? missedMean : null;
+    currentServiceCount = catList.length;
+    if (typeof refreshLegend === 'function') refreshLegend();
   }
   window.faveInspector?.refresh?.();
 
-  return { inequality, giniCoeff, giniTrue, poiCount: updateUI ? currentPOIsFC.features.length : poiCount };
+  return { inequality, giniCoeff, giniTrue, concIndex, poiCount: updateUI ? currentPOIsFC.features.length : poiCount };
 }
 
 /* ---------- Single category (kept, still usable internally) ---------- */

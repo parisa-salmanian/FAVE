@@ -133,20 +133,22 @@ function updateLegendRamp() {
     if (typeof _pzUpdateShellLegend === 'function') _pzUpdateShellLegend();
     return;
   }
+  // Urban resident unit: fixed travel-time classes own the ramp (views/travelTimeLegend.js).
+  const travelTime = (typeof applyTravelTimeLegend === 'function') && applyTravelTimeLegend(leg);
   const conf = SUPPLY_LEGEND_TEXT[_supplyLegendMode()];
-  const spans = leg.querySelectorAll('.ramp-labels span');
+  const spans = travelTime ? [] : leg.querySelectorAll('.ramp-labels span');
   if (spans.length >= 3) conf.labels.forEach((t, i) => { if (spans[i]) spans[i].textContent = t; });
   const note = leg.querySelector('#legendNote');
-  if (note) note.textContent = conf.note;
+  if (note && !travelTime) note.textContent = conf.note;
   // Mismatch uses a diverging ramp; Fairness/Supply use the stylesheet ramp.
   const ramp = leg.querySelector('.ramp');
-  if (ramp) ramp.style.background = (mapColorVar === 'mismatch') ? MISMATCH_RAMP_CSS : '';
+  if (ramp && !travelTime) ramp.style.background = (mapColorVar === 'mismatch') ? MISMATCH_RAMP_CSS : '';
   leg.querySelectorAll('.legend-tab').forEach((b) => {
     b.setAttribute('data-active', String(b.dataset.colorvar === mapColorVar));
   });
   // Relative/Absolute only means something for fairness — grey it out elsewhere.
   const slot = leg.querySelector('#legendScaleSlot');
-  if (slot) slot.setAttribute('data-disabled', String(mapColorVar !== 'fairness'));
+  if (slot) slot.setAttribute('data-disabled', String(mapColorVar !== 'fairness' || travelTime));
 }
 
 // Refresh the whole legend: ramp text (here) + the experimental below-bar row

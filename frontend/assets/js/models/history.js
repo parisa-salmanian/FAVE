@@ -48,6 +48,7 @@
         fairRecolorTick:     fairRecolorTick,
         fairnessTravelMode:  fairnessTravelMode,
         fairnessModel:       fairnessModel,
+        fairCleanEquity:     fairCleanEquity,
         fairnessColorScheme: fairnessColorScheme,
         overallGini:         overallGini,
         whatIfMode:          whatIfMode,
@@ -82,6 +83,8 @@
       fairRecolorTick     = s.fairRecolorTick;
       fairnessTravelMode  = s.fairnessTravelMode;
       fairnessModel       = s.fairnessModel;
+      fairCleanEquity     = !!s.fairCleanEquity;
+      if (typeof syncInequalityUnitButtons === 'function') syncInequalityUnitButtons();
       fairnessColorScheme = s.fairnessColorScheme;
       overallGini         = s.overallGini;
       whatIfMode           = s.whatIfMode;
@@ -115,7 +118,7 @@
       }
       return [
         sourceMode, viewMode, lastCityName,
-        fairCategory, fairnessTravelMode, fairnessModel,
+        fairCategory, fairnessTravelMode, fairnessModel, fairCleanEquity,
         fairnessColorScheme, districtView, mezoView, whatIfMode,
         feats.length, mockN, wifN,
         (document.getElementById('overallGiniOut') || {}).textContent || '',
@@ -145,6 +148,7 @@
         fairCategory:        fairCategory || '',
         fairnessTravelMode:  fairnessTravelMode,
         fairnessModel:       fairnessModel,
+        fairCleanEquity:     fairCleanEquity,
         fairnessColorScheme: fairnessColorScheme,
         districtView:        districtView,
         mezoView:            mezoView,

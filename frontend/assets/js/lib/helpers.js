@@ -43,6 +43,7 @@ function mockBuildingFillColor(feature) {
   }
   if (props._drSelected) return DR_SELECTION_COLOR_DEFAULT;
   if (drHasSelection && (pinnedChangeId == null || changeCompareBaseline)) return DR_UNSELECTED_COLOR;
+  if (fairActive && props?.fair?.uncounted) return FAIR_UNCOUNTED_COLOR;
   if (fairActive && Number.isFinite(props?.fair?.score)) {
     return colorFromScore(props.fair.score);
   }

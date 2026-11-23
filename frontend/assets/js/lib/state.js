@@ -31,6 +31,35 @@ let vaxjoBuildingNeedMap = null;  // Map<featureIndex, needZ>  (building -> its 
 let needWeightEnabled   = false;  // UI toggle: fold demographic "need" into IF-City equity weight
 let needWeightStrength  = 0.5;    // UI slider: 0 = off, higher = stronger need weighting
 
+// Inequality unit (Gravity model). 'buildings' = original FAVE index: benefit =
+// access x demand x need weights, GE(2)/Gini over every non-accessory building.
+// 'residents' = new index: benefit = plain access, GE(2)/Gini weighted by the
+// synthetic residents of URBAN DeSOs (SCB code C); buildings without residents
+// (sheds, shops, out-of-kommun extract) weigh 0. Both show the concentration
+// index (CI) by DeSO income. Branch fix/clean-equity-model.
+let fairCleanEquity     = false;  // true = 'residents' unit
+let serviceTargetMin = Object.assign({}, SERVICE_TARGET_MIN_DEFAULT);  // user-set target per service (min)
+let currentUncountedShare = null; // share of buildings not counted (no residents / non-urban)
+let currentMissedMean = null;    // Urban resident unit, several services: mean number beyond target
+let currentServiceCount = 0;
+let currentWithinTarget = null;  // Urban resident unit: share of residents with every selected service within target
+let currentConcentrationIndex = null; // per-selection concentration index (Gravity model, either unit)
+
+function fairInequalityUnit() { return fairCleanEquity ? 'residents' : 'buildings'; }
+function syncInequalityUnitButtons() {
+  document.querySelectorAll('.fave-topbar .segmented [data-ineq-unit]').forEach(b =>
+    b.setAttribute('data-active', b.dataset.ineqUnit === fairInequalityUnit() ? 'true' : 'false'));
+}
+async function setInequalityUnit(unit, { recompute = true } = {}) {
+  fairCleanEquity = unit === 'residents';
+  currentConcentrationIndex = null;
+  currentWithinTarget = null;
+  syncInequalityUnitButtons();
+  if (typeof applyWeightLock === 'function') applyWeightLock();
+  if (typeof refreshLegend === 'function') refreshLegend();
+  if (recompute && typeof recomputeFairnessAfterWhatIf === 'function') await recomputeFairnessAfterWhatIf();
+}
+
 let firstFeat = null, secondFeat = null, routeGeoJSON = null;
 
 // Categories to precompute for overall

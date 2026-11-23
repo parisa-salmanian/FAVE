@@ -124,7 +124,10 @@ function compute15MinMetrics(districtRows, categories) {
         }
 
         // 4. Fall back to overall score as proxy
-        const overall = props.fair_overall?.score ?? props.fair?.score ?? 0;
+        // Number.isFinite guards: buildings not counted by the Urban resident
+        // unit carry score NaN, which ?? would let through.
+        const ov = props.fair_overall?.score, fs = props.fair?.score;
+        const overall = Number.isFinite(ov) ? ov : (Number.isFinite(fs) ? fs : 0);
         scoreSum += overall;
         if (overall >= 0.4) within++;
       }

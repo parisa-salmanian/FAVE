@@ -63,7 +63,9 @@ function createCityLayer(grayBackdrop) {
     opacity:0.95,
     material: BUILDING_MATERIAL,
     getElevation: f =>
-      clampElev((f.properties?.height_m ?? f.properties?._mean ?? f.properties?.hojd ?? f.properties?.Hojd)) * heightScale,
+      // Urban resident unit: buildings not counted (no residents) lie flat.
+      (fairActive && f.properties?.fair?.uncounted) ? 0
+        : clampElev((f.properties?.height_m ?? f.properties?._mean ?? f.properties?.hojd ?? f.properties?.Hojd)) * heightScale,
 
     getFillColor: f => {
       // 1) DR selection highlight overrides everything
@@ -146,6 +148,7 @@ function createCityLayer(grayBackdrop) {
           const masked = window.fairAdequacyRecolor(f.properties);
           if (masked) return masked;
         }
+        if (f.properties.fair.uncounted) return FAIR_UNCOUNTED_COLOR;
         return colorFromScore(f.properties.fair.score);
       }
 
@@ -154,7 +157,7 @@ function createCityLayer(grayBackdrop) {
     },
 
     updateTriggers: {
-      getElevation:[heightScale],
+      getElevation:[heightScale, fairActive, fairRecolorTick],
       getFillColor:[fairActive, fairCategory, fairRecolorTick, drSelectionTick, drHasSelection, buildingTypeTick, selectedBuildingType, transitionAnimTick, transitionAnimActive, changeLogTick, changeCompareBaseline, pinnedChangeId, (typeof demoLensField !== 'undefined' ? demoLensField : ''), (typeof demoLensTick !== 'undefined' ? demoLensTick : 0), (typeof priorityZonesActive !== 'undefined' ? priorityZonesActive : false), (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0), (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'), (typeof supplyTick !== 'undefined' ? supplyTick : 0)]
     }
   });
