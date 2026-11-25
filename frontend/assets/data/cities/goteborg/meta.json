@@ -13,6 +13,27 @@
   "baked_at": "2026-06-24T22:16:32.286746+00:00",
   "counts": {
     "mall": 16,
-    "historic_landmark": 70
+    "historic_landmark": 70,
+    "grocery": 367,
+    "hospital": 12,
+    "pharmacy": 75,
+    "dentistry": 75,
+    "healthcare_center": 196,
+    "veterinary": 16,
+    "university": 6,
+    "kindergarten": 393,
+    "school_primary": 322,
+    "school_high": 50
+  },
+  "poi_area": {
+    "bbox": [
+      57.54004019117989,
+      11.657301719165657,
+      57.88288962867307,
+      12.250285329824742
+    ],
+    "buffer_m": 2000,
+    "rule": "DeSOs with residents + buffer; POIs outside meta.bbox appended",
+    "fetched_at": "2026-11-24T14:00:18.074688+00:00"
   }
 }

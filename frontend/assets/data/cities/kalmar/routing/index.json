@@ -3,27 +3,44 @@
   "baked_at": "2026-07-19T21:56:02.846327+00:00",
   "key_format": "lon,lat",
   "key_decimals": 6,
-  "building_count": 108604,
+  "building_count": 59411,
   "modes": {
     "cycling": {
-      "grocery": 108604,
-      "hospital": 108604,
-      "pharmacy": 108604,
-      "dentistry": 108604,
-      "healthcare_center": 108604,
-      "veterinary": 108604,
-      "university": 108604,
-      "kindergarten": 108604,
-      "school_primary": 108604,
-      "school_high": 108604
+      "grocery": 59411,
+      "hospital": 59411,
+      "pharmacy": 59411,
+      "dentistry": 59411,
+      "healthcare_center": 59411,
+      "veterinary": 59411,
+      "university": 59411,
+      "kindergarten": 59411,
+      "school_primary": 59411,
+      "school_high": 59411
     },
     "driving": {
-      "school_primary": 108604,
-      "school_high": 108604
+      "grocery": 59411,
+      "hospital": 59411,
+      "pharmacy": 59411,
+      "dentistry": 59411,
+      "healthcare_center": 59411,
+      "veterinary": 59411,
+      "university": 59411,
+      "kindergarten": 59411,
+      "school_primary": 59411,
+      "school_high": 59411
     },
     "walking": {
-      "school_primary": 108604,
-      "school_high": 108604
+      "grocery": 59411,
+      "hospital": 41109,
+      "pharmacy": 59411,
+      "dentistry": 59411,
+      "healthcare_center": 59411,
+      "veterinary": 41109,
+      "university": 41109,
+      "kindergarten": 59411,
+      "school_primary": 59411,
+      "school_high": 59411
     }
-  }
+  },
+  "updated_at": "2026-11-24T15:26:58.939554+00:00"
 }

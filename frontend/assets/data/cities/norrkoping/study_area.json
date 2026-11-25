@@ -1,0 +1,27 @@
+{
+  "rule": "non-urban DeSO (letter != C) with >50% residents outside meta.bbox dropped; buildings in no DeSO and outside meta.bbox dropped",
+  "meta_bbox": [
+    58.4309124,
+    16.0303511,
+    58.7509124,
+    16.3503511
+  ],
+  "dropped_deso": [
+    "0581A0010",
+    "0581A0020",
+    "0581A0030",
+    "0581A0050",
+    "0581A0070",
+    "0581A0090",
+    "0581B3010",
+    "0581B3020",
+    "0581B3030",
+    "0581B4010",
+    "0581B4020",
+    "0581B4030",
+    "0581B5020"
+  ],
+  "dropped_residents": 23233,
+  "buildings_before": 196082,
+  "buildings_after": 66863
+}

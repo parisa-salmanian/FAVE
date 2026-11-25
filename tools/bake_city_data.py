@@ -55,7 +55,8 @@ NOMINATIM_TIMEOUT = (20, 40)
 OVERPASS_ENDPOINTS = [
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.osm.ch/api/interpreter",
+    # overpass.osm.ch removed 24 Nov 2026: it holds only Swiss data and answers Swedish
+    # queries with an EMPTY valid result, which was silently stored as "no POIs".
 ]
 OVERPASS_TIMEOUT = (10, 180)
 OVERPASS_BACKOFF_S = [0.5, 1.5, 3.0]
@@ -398,7 +399,10 @@ def bake_city(key: str, query_string: str, force: bool, log, cats: "set[str] | N
             "counts": {},
         }
 
-    bbox = meta["bbox"]
+    # 24 Nov 2026: the Nominatim box can be smaller than the area the building extract
+    # covers (homes then had no POIs around them). Prefer the study-area box written by
+    # tools/extend_poi_coverage.py; for a NEW city run that tool after the first bake.
+    bbox = (meta.get("poi_area") or {}).get("bbox") or meta["bbox"]
     counts = meta.get("counts", {})
 
     for category, selectors in POI_QUERIES.items():

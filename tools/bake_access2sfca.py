@@ -294,12 +294,26 @@ def gaussian_w(dist_m: np.ndarray, sigma_m: float) -> np.ndarray:
 def bake_mode(city: str, mode: str, cats: list[str], lons, lats, P, meta) -> dict:
     nt = MODE_NETWORK[mode]
     s, w, n, e = meta["bbox"]  # [minlat, minlon, maxlat, maxlon] = S, W, N, E
+    # 24 Nov 2026: meta["bbox"] (Nominatim box) does not cover all kept homes; use the
+    # study-area box written by tools/extend_poi_coverage.py when present, so homes and
+    # POIs outside the old box snap to their own streets instead of the box edge.
+    if meta.get("poi_area"):
+        s, w, n, e = meta["poi_area"]["bbox"]
     print(f"  [graph] building OSMnx '{nt}' graph for bbox N{n} S{s} E{e} W{w} ...", flush=True)
     t0 = time.time()
     # osmnx 1.9.3 accepts bbox=(north, south, east, west) (positional north/south/
     # east/west are deprecated for v2). Pass the tuple to stay forward-compatible.
-    G = ox.graph_from_bbox(bbox=(n, s, e, w),
-                           network_type=nt, simplify=True, retain_all=False)
+    import os
+    if os.environ.get("FAVE_LOCAL_OSM"):
+        # 24 Nov 2026: public Overpass was at capacity for these large downloads; build the
+        # same OSMnx graph from the local Geofabrik extract (tools/local_osm_graph.py).
+        from local_osm_graph import graph_from_local_pbf, DEFAULT_PBF
+        G = graph_from_local_pbf(Path(os.environ.get("FAVE_LOCAL_OSM_PBF", DEFAULT_PBF)),
+                                 (s, w, n, e), nt,
+                                 workdir=Path(__file__).resolve().parent / "osrm" / "data")
+    else:
+        G = ox.graph_from_bbox(bbox=(n, s, e, w),
+                               network_type=nt, simplify=True, retain_all=False)
     G = ox.convert.to_undirected(G) if hasattr(ox, "convert") else G.to_undirected()
     print(f"  [graph] {G.number_of_nodes()} nodes, {G.number_of_edges()} edges "
           f"({time.time()-t0:.1f}s)", flush=True)

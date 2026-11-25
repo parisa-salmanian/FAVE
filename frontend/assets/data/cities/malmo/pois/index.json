@@ -33,6 +33,16 @@
   ],
   "counts": {
     "mall": 16,
-    "historic_landmark": 24
+    "historic_landmark": 24,
+    "grocery": 221,
+    "hospital": 5,
+    "pharmacy": 37,
+    "dentistry": 34,
+    "healthcare_center": 67,
+    "veterinary": 6,
+    "university": 4,
+    "kindergarten": 185,
+    "school_primary": 110,
+    "school_high": 23
   }
 }
