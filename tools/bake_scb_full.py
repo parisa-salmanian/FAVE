@@ -48,7 +48,7 @@ SLICES_KON = [  # standard tables: both-sexes total, sex split, origin split
     ("m",   {"Kon": "1"},   "men"),
     ("f",   {"Kon": "2"},   "women"),
     ("se",  {"Kon": "1+2"}, "Sweden-born"),
-    ("fb",  {"Kon": "1+2"}, "foreign-born"),
+    ("fb",  {"Kon": "1+2"}, "foreign-born"),  # SCB code INTTOT; NB "F" = primary-school education, not foreign-born
 ]
 # origin (Bakgrund) code appended per slice, per table's own coding
 def kon_bg_slices(bg_col, tot, se, fb):
@@ -70,13 +70,13 @@ def kon_bg_slices(bg_col, tot, se, fb):
 
 TABLES = [
     dict(id="IntGr5RegSOKon",  group="income",
-         slices=kon_bg_slices("Bakgrund", "TOT", "SE", "F")),
+         slices=kon_bg_slices("Bakgrund", "TOT", "SE", "INTTOT")),
     dict(id="IntGr1RegSOBASN", group="labour",
-         slices=kon_bg_slices("BakgrVar", "TOT", "SE", "F")),
+         slices=kon_bg_slices("BakgrVar", "TOT", "SE", "INTTOT")),
     dict(id="IntGr4RegSOKon",  group="transfers",
-         slices=kon_bg_slices("Bakgrund", "TOT", "SE", "F")),
+         slices=kon_bg_slices("Bakgrund", "TOT", "SE", "INTTOT")),
     dict(id="IntGr8RegSOKON1N", group="students_neet",
-         slices=kon_bg_slices("Bakgrund", "TOT", "SE", "F")),
+         slices=kon_bg_slices("Bakgrund", "TOT", "SE", "INTTOT")),
     # NB IntGr3RegSOKONS is intentionally excluded: its measures are an age×origin
     # cross-tab (each cell = "% of an origin group in an age band"), whose TOTp row
     # is a normalisation artifact (all 100.0). Origin is instead represented by the
