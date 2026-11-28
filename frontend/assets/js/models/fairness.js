@@ -1192,13 +1192,21 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
   }
 
   // Effective travel distance (normalised to walking-equivalent km). For the
-  // transit mode with a baked network loaded, use the real stop network; fall
-  // back to the per-mode speed model (also used by walking/cycling/driving).
+  // transit mode with a baked network loaded, a trip is the FASTER of the real
+  // stop-network trip and walking (straight line × ROUTING_DETOUR_DEFAULT, at
+  // the reference walking speed, so walking-equivalent km = network km). With no
+  // usable stop path (building >1500 m from a stop, or no route) the trip is a
+  // walk. The old fallback — the 18 km/h transit speed model — rode "transit"
+  // with no bus, faster than walking: 1.5-min grocery trips in Stockholm, where
+  // ~42% of residents are >1500 m from a stop. Without a baked network the
+  // per-mode speed model is still used (also used by walking/cycling/driving).
   const useTransit = !!(transitCtx && transitCtx.ready);
+  const transitWalkDetour = (typeof ROUTING_DETOUR_DEFAULT !== 'undefined') ? ROUTING_DETOUR_DEFAULT : 1.3;
   const effKm = (poi, distMeters) => {
     if (useTransit) {
+      const walkKm = (distMeters / 1000) * transitWalkDetour;
       const tk = transitEffectiveKm(transitCtx.originStops, poi);
-      if (tk != null) return tk;
+      return (tk != null && tk < walkKm) ? tk : walkKm;
     }
     return ifCityDistanceForMode(distMeters / 1000, mode);
   };

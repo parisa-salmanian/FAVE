@@ -159,8 +159,10 @@ function _mgainBenefits(j, cat, mode) {
 // Transit benefit at each key point of a companion matrix (so both sides of the
 // pair share the same building keys). Mirrors the fairness transit branch:
 // nearest ≤3 POIs by straight line as candidates, each priced via the stop
-// network (transitEffectiveKm) with the per-mode speed model as fallback.
+// network (transitEffectiveKm); a trip is the FASTER of that and walking
+// (straight line × ROUTING_DETOUR_DEFAULT), and a walk when there is no stop path.
 function _mgainTransitBenefits(keyList, originStopsByRow, pois, cat) {
+  const walkDetour = (typeof ROUTING_DETOUR_DEFAULT !== 'undefined') ? ROUTING_DETOUR_DEFAULT : 1.3;
   const kappa = ifCityKappa(cat);
   const rho = ifCityPriorityWeight(cat);
   const n = keyList.length;
@@ -184,11 +186,11 @@ function _mgainTransitBenefits(keyList, originStopsByRow, pois, cat) {
     let sum = 0;
     const add = (poi, distM) => {
       if (!poi) return;
-      let effKm = null;
+      let effKm = (distM / 1000) * walkDetour;            // walking-equivalent km
       if (originStops && originStops.length) {
-        effKm = transitEffectiveKm(originStops, poi);
+        const tk = transitEffectiveKm(originStops, poi);
+        if (tk != null && tk < effKm) effKm = tk;
       }
-      if (effKm == null) effKm = ifCityDistanceForMode(distM / 1000, 'transit');
       const v = Number.isFinite(poi.v) ? poi.v : 1;
       sum += rho * v * Math.exp(-kappa * effKm);
     };
