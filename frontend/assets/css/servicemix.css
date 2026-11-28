@@ -1,0 +1,52 @@
+/* Services & travel modes panel (views/serviceMixPanel.js). Uses the shell tokens. */
+.smx-panel{position:fixed;top:var(--topbar-h,52px);right:0;bottom:0;width:390px;z-index:40;overflow:auto;
+  background:var(--surface,#fff);color:var(--ink,#1c1916);border-left:1px solid var(--line-strong,rgba(0,0,0,.16));
+  box-shadow:var(--shadow-3,0 8px 30px rgba(0,0,0,.12));padding:12px 14px 24px;font-size:12.5px;line-height:1.4}
+.smx-panel[hidden]{display:none}
+.smx-head{display:flex;align-items:center;justify-content:space-between}
+.smx-head h2{font-size:15px;margin:0;font-weight:600}
+.smx-x{border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--ink-2,#5b544c)}
+.smx-panel section{border-top:1px solid var(--line,rgba(0,0,0,.08));padding-top:8px;margin-top:10px}
+.smx-panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2,#5b544c);margin:0 0 6px;font-weight:600}
+.smx-note{color:var(--ink-3,#8a8278);font-size:11.5px;margin:2px 0 6px}
+.smx-t{color:var(--ink-3,#8a8278);font-weight:400}
+.smx-big{font-size:14px;margin:8px 0 2px}.smx-big b{font-size:22px}
+.smx-progress{height:6px;background:var(--surface-2,#f1efe8);border-radius:3px;overflow:hidden}.smx-progress span{display:block;height:100%;background:var(--accent,#c66);transition:width .2s}
+.smx-svc{display:grid;grid-template-columns:16px 12px 1fr auto auto;gap:6px;align-items:center;padding:3px 0}
+.smx-svc.on label{font-weight:600}
+.smx-svc button{font:inherit;font-size:10px;line-height:1;padding:3px 5px;border:1px solid var(--line-strong,#ccc);background:var(--surface-1,#faf9f5);color:inherit;border-radius:3px;cursor:pointer}
+.smx-sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+.smx-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.smx-modes button{font:inherit;border:1px solid var(--line-strong,#ccc);background:var(--surface-1,#faf9f5);color:inherit;border-radius:5px;padding:5px 4px;cursor:pointer;display:grid;gap:1px;text-align:center}
+.smx-modes button b{font-size:14px}
+.smx-modes button[aria-pressed="true"]{background:var(--ink,#1c1916);color:var(--surface,#fff)}
+.smx-modes.small{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;margin:4px 0}
+.smx-row{margin-top:8px}
+.smx-btn{font:inherit;width:100%;padding:7px;border-radius:5px;border:1px solid var(--line-strong,#ccc);background:var(--surface-1,#faf9f5);color:inherit;cursor:pointer}
+.smx-btn.primary{background:var(--accent,#c0603a);border-color:var(--accent,#c0603a);color:#fff;font-weight:600}
+.smx-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}
+.smx-seg button{font:inherit;padding:5px;border:1px solid var(--line-strong,#ccc);background:var(--surface-1,#faf9f5);color:inherit;border-radius:4px;cursor:pointer}
+.smx-seg button[aria-pressed="true"]{background:var(--ink,#1c1916);color:var(--surface,#fff)}
+.smx-grp{display:grid;grid-template-columns:22px 86px 1fr 36px;gap:6px;align-items:center;margin:3px 0}
+.smx-grp b{text-align:right;font-variant-numeric:tabular-nums}
+.smx-track{height:9px;background:var(--surface-2,#f1efe8);border-radius:3px;overflow:hidden}
+.smx-fill{height:100%;transition:width .8s ease}
+.smx-bar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:var(--surface-2,#f1efe8);margin:2px 0}
+.smx-bar span{display:block;height:100%;transition:width .6s}
+.smx-mx{overflow-x:auto}
+.smx-mx table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:11px}
+.smx-mx th{font-weight:600;color:var(--ink-2,#5b544c);padding:2px;white-space:nowrap;font-size:10.5px}
+.smx-mx td{padding:3px 2px;text-align:center;border:1px solid var(--surface,#fff);transition:background .6s}
+.smx-mx td.smx-rl{text-align:left;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.smx-mx td.smx-all{font-weight:600;border-left:2px solid var(--ink-3,#8a8278)}
+.smx-mx tr.smx-city td{border-top:2px solid var(--ink-3,#8a8278);font-weight:600}
+.smx-size{width:44px}.smx-size span{display:block;height:8px;background:#e6b450;border-radius:2px}
+.smx-pin{border:1px solid var(--line,rgba(0,0,0,.08));border-radius:6px;padding:6px 8px;margin:6px 0}
+.smx-pinh{display:flex;align-items:center;gap:6px}.smx-pinh button{margin-left:auto;border:none;background:none;cursor:pointer;color:var(--ink-3,#8a8278);font-size:15px}
+.smx-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.smx-chart{width:100%;height:auto;color:var(--ink,#1c1916)}
+.smx-chart text{font-size:9.5px;fill:var(--ink-2,#5b544c)}
+.smx-chart .smx-grid{stroke:var(--line-strong,#ddd)}.smx-chart .smx-now{stroke:var(--accent,#c0603a);stroke-dasharray:2 3}
+.smx-log{max-height:180px;overflow:auto}.smx-log table{border-collapse:collapse;width:100%;font-size:11px}
+.smx-log th,.smx-log td{padding:2px 4px;border-bottom:1px solid var(--line,rgba(0,0,0,.08));text-align:left}
+.smx-panel button:focus-visible,.smx-panel input:focus-visible{outline:2px solid var(--accent,#c0603a);outline-offset:1px}

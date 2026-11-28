@@ -73,6 +73,12 @@ const SUPPLY_LEGEND_TEXT = {
 // Plain-English explanation for each tab, toggled by its "?" (mirrors the rich
 // chat answers). Rendered as HTML into #legendHelp — keep the markup to <b>.
 const TAB_HELP = {
+  servicemix:
+    '<b>Services — every service by every travel mode at once.</b> Tick services in the '
+    + 'panel and pick walk, transit, bike or car. Building colour = how many of the ticked '
+    + 'services residents cannot reach within each service\'s target time. Play adds them one '
+    + 'at a time; click homes to pin districts and compare them. <b>Main barrier</b> splits the '
+    + 'share who miss at least one service fairly between the services (order-free).',
   fairness:
     '<b>Fairness — how close are opportunities.</b> Each building is colored by '
     + 'its network travel time to the selected services (greener = nearer). It '
@@ -133,6 +139,8 @@ function updateLegendRamp() {
     if (typeof _pzUpdateShellLegend === 'function') _pzUpdateShellLegend();
     return;
   }
+  // Services view (lib/serviceMixLens.js) owns the legend while active.
+  if (mapColorVar === 'servicemix' && typeof smxUpdateLegend === 'function') { smxUpdateLegend(leg); return; }
   // Urban resident unit: fixed travel-time classes own the ramp (views/travelTimeLegend.js).
   const travelTime = (typeof applyTravelTimeLegend === 'function') && applyTravelTimeLegend(leg);
   const conf = SUPPLY_LEGEND_TEXT[_supplyLegendMode()];
@@ -251,11 +259,14 @@ function mismatchColorForFeature(feature) {
 // the legend while active, so we hand off to priorityEnter/priorityLeave instead
 // of refreshLegend().
 async function setMapColorVar(v) {
-  const next = (v === 'supply' || v === 'mismatch' || v === 'priority') ? v : 'fairness';
+  const next = (v === 'supply' || v === 'mismatch' || v === 'priority' || v === 'servicemix') ? v : 'fairness';
   if (next === mapColorVar) return;
   const leavingPriority = (mapColorVar === 'priority');
+  const leavingServiceMix = (mapColorVar === 'servicemix');
   mapColorVar = next;
   supplyTick++;
+  if (leavingServiceMix && typeof smxLeave === 'function') smxLeave();
+  if (next === 'servicemix' && typeof smxEnter === 'function') smxEnter();   // async: computes, then repaints
   if (next === 'priority') {
     if (typeof priorityEnter === 'function') priorityEnter();   // recompute cutoff + own the legend
   } else {
@@ -290,6 +301,7 @@ function resetMapColorVarToFairness() {
   _openHelpKey = null;
   if (leg) leg.querySelectorAll('.legend-tab-help').forEach((b) => b.setAttribute('aria-expanded', 'false'));
   const changed = mapColorVar !== 'fairness';
+  if (mapColorVar === 'servicemix' && typeof smxLeave === 'function') smxLeave();
   mapColorVar = 'fairness';
   refreshLegend();
   if (changed) { supplyTick++; if (typeof updateLayers === 'function') updateLayers(); }

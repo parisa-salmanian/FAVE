@@ -62,10 +62,14 @@ function createCityLayer(grayBackdrop) {
     stroked:false,
     opacity:0.95,
     material: BUILDING_MATERIAL,
-    getElevation: f =>
+    getElevation: f => {
+      const base = clampElev((f.properties?.height_m ?? f.properties?._mean ?? f.properties?.hojd ?? f.properties?.Hojd)) * heightScale;
+      // Services view: unpinned districts lie flat; homes that just lost a service rise briefly.
+      if (typeof serviceMixActive === 'function' && serviceMixActive()) return serviceMixElevation(f, base);
       // Urban resident unit: buildings not counted (no residents) lie flat.
-      (fairActive && f.properties?.fair?.uncounted) ? 0
-        : clampElev((f.properties?.height_m ?? f.properties?._mean ?? f.properties?.hojd ?? f.properties?.Hojd)) * heightScale,
+      return (fairActive && f.properties?.fair?.uncounted) ? 0 : base;
+    },
+    transitions: (typeof serviceMixActive === 'function' && serviceMixActive()) ? { getElevation: 450, getFillColor: 500 } : undefined,
 
     getFillColor: f => {
       // 1) DR selection highlight overrides everything
@@ -108,6 +112,11 @@ function createCityLayer(grayBackdrop) {
       // 4) Animated transition replay
       if (transitionAnimActive && transitionHasData) {
         return transitionBuildingColor(f.properties);
+      }
+
+      // 4a1) Services view — every service x travel mode (lib/serviceMixLens.js).
+      if (typeof serviceMixActive === 'function' && serviceMixActive()) {
+        return serviceMixColorForFeature(f);
       }
 
       // 4a2) Priority zones — high need × poor access intervention overlay
@@ -157,8 +166,8 @@ function createCityLayer(grayBackdrop) {
     },
 
     updateTriggers: {
-      getElevation:[heightScale, fairActive, fairRecolorTick],
-      getFillColor:[fairActive, fairCategory, fairRecolorTick, drSelectionTick, drHasSelection, buildingTypeTick, selectedBuildingType, transitionAnimTick, transitionAnimActive, changeLogTick, changeCompareBaseline, pinnedChangeId, (typeof demoLensField !== 'undefined' ? demoLensField : ''), (typeof demoLensTick !== 'undefined' ? demoLensTick : 0), (typeof priorityZonesActive !== 'undefined' ? priorityZonesActive : false), (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0), (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'), (typeof supplyTick !== 'undefined' ? supplyTick : 0)]
+      getElevation:[heightScale, fairActive, fairRecolorTick, (typeof smxTick !== 'undefined' ? smxTick : 0), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness')],
+      getFillColor:[fairActive, fairCategory, fairRecolorTick, drSelectionTick, drHasSelection, buildingTypeTick, selectedBuildingType, transitionAnimTick, transitionAnimActive, changeLogTick, changeCompareBaseline, pinnedChangeId, (typeof demoLensField !== 'undefined' ? demoLensField : ''), (typeof demoLensTick !== 'undefined' ? demoLensTick : 0), (typeof priorityZonesActive !== 'undefined' ? priorityZonesActive : false), (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0), (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'), (typeof supplyTick !== 'undefined' ? supplyTick : 0), (typeof smxTick !== 'undefined' ? smxTick : 0)]
     }
   });
 }

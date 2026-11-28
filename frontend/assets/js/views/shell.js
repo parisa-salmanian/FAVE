@@ -194,6 +194,7 @@
         ${tab('supply', 'Supply', 'false')}
         ${tab('mismatch', 'Mismatch', 'false')}
         ${tab('priority', 'Priority', 'false')}
+        ${tab('servicemix', 'Services', 'false')}
       </div>
       <div class="legend-priority-need" id="legendPriorityNeed" hidden>
         <label for="priorityNeedSel">Need</label>

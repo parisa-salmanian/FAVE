@@ -9,6 +9,8 @@ function handleClick(info, event) {
   const feat = info && info.object;
   if (!feat) return;
   noteFeatureClick();
+  // Services view: a click pins / unpins the home's district for comparison.
+  if (typeof serviceMixActive === 'function' && serviceMixActive() && typeof smxHandleClick === 'function') { smxHandleClick(feat); return; }
 
   const e = event && event.srcEvent;
   const lngLat = info.coordinate || null;

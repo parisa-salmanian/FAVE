@@ -141,8 +141,14 @@ rule:
 - Runtime: `frontend/assets/js/lib/transit.js` loads the network and
   `models/fairness.js` computes transit travel time =
   access walk → nearest stop + boarding wait + matrix in-vehicle time + egress
-  walk → POI. Unreachable pairs / cities without a baked network fall back to
-  the per-mode speed model. To register a mode, see the maps in `config.js`,
+  walk → POI. A trip is the FASTER of that and walking (straight line ×
+  `ROUTING_DETOUR_DEFAULT` 1.3 at 5 km/h); with no usable stop path (>1500 m from
+  a stop, or no route) it is a walk (fix 2026-11-27, also in `lib/modeGain.js`).
+  The old fallback — the 18 km/h transit speed model — let buildings with no
+  bus "ride" faster than walking (1.5-min grocery trips in Stockholm, ~42% of
+  residents >1500 m from an EpiCity stop). Only cities without a baked network
+  still use the per-mode speed model. The 2SFCA transit bake has no fallback
+  (no stop path = no access), so it was not affected. To register a mode, see the maps in `config.js`,
   the `#fairnessTravelMode` `<select>` in `index.html`, `normalizeTravelMode()`
   in `fairness.js`, and `DEFAULT_SPEED_MPS` in `api/fairness_routes.py`.
 
@@ -233,6 +239,29 @@ areas read as more unfair (closer to how planners assess equity):
   buildings get `fair.uncounted`, draw `FAIR_UNCOUNTED_COLOR` (near background)
   and lie flat. Legend (vertical list in words, tab renamed "Access", scale row hidden, "Not counted" entry), headline box, slider modes live in views/travelTimeLegend.js; inspector shows minutes vs target per service (renderTargetBars). Weighted Gini/GE/CI helpers
   match the Python port in ~/Projects/FAVE_novelty_notes/scripts to 6 decimals.
+## Services view (every service x travel mode at once; branch feature/service-mix-lens)
+
+Legend tab **Services** (`mapColorVar === 'servicemix'`), a lens like Supply/Priority.
+- `lib/serviceMixLens.js`: per counted building (synthetic residents > 0, urban DeSO —
+  same rule as the Urban resident unit) stamps `props._smx = [walk, transit, cycle, drive]`
+  bitmasks over `SMX_CATS` (bit = nearest facility within `serviceTargetFor(cat)`), using
+  FAVE's own `ifCityAccessibilityForBuilding` + `travelMinutesFromDistOut` (baked routing
+  matrices, transit stop network, what-if additions). Cached per city + targets +
+  `changeLogTick`; it swaps the global ROUTING matrices per mode and restores the active
+  mode afterwards. Districts = RegSO (`props._smxDist`, names from `districtFC`).
+  Map colour: number of applied services missed (same 5 classes as Urban resident), or
+  "Main barrier" = the missed service ranked first by the district's Shapley attribution
+  (`smxShapley`: order-free split of the share missing >= 1 applied service).
+- `views/serviceMixPanel.js` + `assets/css/servicemix.css`: right panel (services in build
+  order, mode buttons with city shares, Play = add one at a time with a pulse on homes that
+  lose a service, resident-group icon bars, IF-City-style group x service matrix, pinned
+  district comparison with main-barrier bar, build-up chart, edit log). A map click in this
+  view pins/unpins the home's district (`smxHandleClick`, hooked at the top of
+  `handleClick`); unpinned buildings grey out and lie flat, the map flies to the pins.
+- Hooks: `views/layers.js` (colour precedence 4a1, elevation, transitions only while
+  active, `smxTick` triggers), `lib/supplyProvisionLens.js` (`setMapColorVar` enter/leave,
+  legend owner, help text), `views/shell.js` (tab), `index.html` (scripts + css).
+
 ## Synthetic per-building population (EpiCity dasymetric model)
 
 The demand side of fairness/2SFCA needs residents *per building*, but SCB only
