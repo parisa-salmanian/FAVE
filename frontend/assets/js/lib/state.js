@@ -37,7 +37,7 @@ let needWeightStrength  = 0.5;    // UI slider: 0 = off, higher = stronger need 
 // synthetic residents of URBAN DeSOs (SCB code C); buildings without residents
 // (sheds, shops, out-of-kommun extract) weigh 0. Both show the concentration
 // index (CI) by DeSO income. Branch fix/clean-equity-model.
-let fairCleanEquity     = false;  // true = 'residents' unit
+let fairCleanEquity     = true;   // true = 'residents' unit (default since 29 Nov 2026; 'buildings' = original paper index)
 let serviceTargetMin = Object.assign({}, SERVICE_TARGET_MIN_DEFAULT);  // user-set target per service (min)
 let currentUncountedShare = null; // share of buildings not counted (no residents / non-urban)
 let currentMissedMean = null;    // Urban resident unit, several services: mean number beyond target
@@ -247,6 +247,8 @@ let mezoEdgeOptionButtons = [];
 let selectedMezoHexEdgeKm = DEFAULT_MEZO_HEX_EDGE_KM;
 
 function syncSpatialToggleButtons() {
+  // Services view: panel note + legend follow the scale (lib/serviceMixLens.js).
+  if (typeof serviceMixActive === 'function' && serviceMixActive() && typeof smxRender === 'function') setTimeout(() => { smxRender(); smxRepaint(); }, 0);
   if (districtToggleBtn) {
     districtToggleBtn.classList.toggle('btn-warning', districtView);
     districtToggleBtn.classList.toggle('btn-outline-light', !districtView);

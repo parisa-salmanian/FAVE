@@ -12,7 +12,7 @@ const SMX_ICONS = {
   high: '<circle cx="9" cy="13" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="15.5" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>',
 };
 const smxIcon = id => `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">${SMX_ICONS[id]}</svg>`;
-const smxPct = v => Number.isFinite(v) ? `${Math.round(v * 100)}%` : '–';
+const smxPct = v => !Number.isFinite(v) ? '–' : (v > 0 && v < 0.005) ? '<1%' : (v < 1 && v > 0.995) ? '>99%' : `${Math.round(v * 100)}%`;
 const smxRgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 let smxLog = [];
 let smxPlayTimer = null;
@@ -33,7 +33,7 @@ async function smxEnter() {
   const el = smxPanelEl(); el.hidden = false; document.body.setAttribute('data-smx-open', 'true');
   if (typeof window.activePOICats !== 'undefined' && window.activePOICats?.size) {
     const sel = [...window.activePOICats].filter(c => SMX_CATS.includes(c));
-    if (sel.length) { smxState.selected = new Set(sel); smxState.order = [...sel, ...SMX_CATS.filter(c => !sel.includes(c))]; }
+    if (sel.length && sel.length < SMX_CATS.length) { smxState.selected = new Set(sel); smxState.order = [...sel, ...SMX_CATS.filter(c => !sel.includes(c))]; }
   }
   if (typeof fairnessTravelMode !== 'undefined') { const m = normalizeTravelMode(fairnessTravelMode); if (SMX_MODES.includes(m)) smxState.mode = m; }
   el.innerHTML = `<div class="smx-head"><h2>Services &amp; travel modes</h2><button class="smx-x" data-act="close" aria-label="Close">×</button></div>
@@ -94,6 +94,8 @@ function smxPanelClick(e) {
     [smxState.order[i], smxState.order[j]] = [smxState.order[j], smxState.order[i]];
     smxChange(`Reorder ${SMX_CAT_LABEL[b.dataset.c]}`, prev); return;
   }
+  if (act === 'group') { smxState.group = smxState.group === b.dataset.g ? null : b.dataset.g; smxRender(); smxRepaint(); return; }
+  if (act === 'pin') { const d = b.dataset.d; if (!smxState.pins.includes(d)) { if (smxState.pins.length >= 4) smxState.pins.shift(); smxState.pins.push(d); } smxRender(); smxRepaint(); smxFitPins(); return; }
   if (act === 'unpin') { smxState.pins = smxState.pins.filter(d => d !== b.dataset.d); smxRender(); smxRepaint(); return; }
   if (act === 'play') { smxPlay(); return; }
 }
@@ -124,12 +126,15 @@ function smxCellColor(v, ref) {
   const d = v - ref, a = Math.min(1, Math.abs(d) / 0.3);
   return d >= 0 ? `rgba(46,160,90,${0.12 + 0.6 * a})` : `rgba(214,72,48,${0.12 + 0.6 * a})`;
 }
-function smxGroupBars(ids) {
+function smxGroupBars(ids, clickable = false) {
   return SMX_GROUPS.map(g => {
     const s = smxShare(ids, smxState.mode, g.w);
     const col = !Number.isFinite(s) ? '#999' : s >= 0.8 ? 'var(--good, #3a9b64)' : s >= 0.5 ? '#e6a700' : '#d64830';
-    return `<div class="smx-grp" title="${g.label}: ${smxPct(s)} reach all selected services">${smxIcon(g.id)}<span>${g.label}</span>
-      <div class="smx-track"><div class="smx-fill" style="width:${(s || 0) * 100}%;background:${col}"></div></div><b>${smxPct(s)}</b></div>`;
+    const inner = `${smxIcon(g.id)}<span>${g.label}</span>
+      <div class="smx-track"><div class="smx-fill" style="width:${(s || 0) * 100}%;background:${col}"></div></div><b>${smxPct(s)}</b>`;
+    if (!clickable) return `<div class="smx-grp" title="${g.label}: ${smxPct(s)} reach all selected services">${inner}</div>`;
+    const on = smxState.group === g.id;
+    return `<button class="smx-grp smx-grp-btn" data-act="group" data-g="${g.id}" aria-pressed="${on}" title="${on ? 'Click again to show everyone' : `Show on the map where ${g.noun} miss a service`}">${inner}</button>`;
   }).join('');
 }
 // IF-City Fig. B1 style: rows × applied services, cell = share within target,
@@ -175,6 +180,18 @@ function smxBuildupChart(series) {
   }
   return s + '</svg>';
 }
+// Where the selected group's residents who miss >= 1 service live: districts ranked
+// by number of people (absolute), bar = people, right = share of that group in the district.
+function smxAffectedList() {
+  const g = smxGroup(); if (!g) return '<p class="smx-note">Click a group to see on the map where its residents miss a service.</p>';
+  const { rows, total } = smxAffectedDistricts(g);
+  if (!rows.length) return `<p class="smx-note">All ${g.noun} reach every selected service.</p>`;
+  let acc = 0, half = 0; for (const r of rows) { acc += r.missing; half++; if (acc >= total / 2) break; }
+  const top = rows.slice(0, 10), max = top[0].missing, rnd = v => Math.round(v).toLocaleString('en');
+  return `<p class="smx-note"><b>${rnd(total)}</b> ${g.noun} miss at least one service. Half of them live in <b>${half}</b> of ${smxData.byDeso.size} districts. Click a district to pin it.</p>
+    <div class="smx-aff"><div class="smx-affh"><span>District</span><span>People missing a service</span><span></span><span>of its ${g.noun}</span></div>${top.map(r => `<button data-act="pin" data-d="${r.d}" title="${smxDesoName(r.d)}: ${rnd(r.missing)} of ${rnd(r.group)} ${g.noun} miss a service"><span class="smx-rl">${smxDesoName(r.d)}</span>
+      <span class="smx-track"><span class="smx-fill" style="width:${r.missing / max * 100}%;background:#d64830"></span></span><b>${rnd(r.missing)}</b><span class="smx-t">${smxPct(r.share)}</span></button>`).join('')}</div>`;
+}
 const SMX_PIN_COLORS = ['#7b3fa0', '#c08a00', '#0f7f8f', '#c2410c'];
 
 function smxRender() {
@@ -200,7 +217,9 @@ function smxRender() {
     <section><h3>Services (build order)</h3>${svc}
       <div class="smx-row"><button class="smx-btn primary" data-act="play">${smxPlayTimer ? 'Stop' : '▶ Play: add one at a time'}</button></div>
       <div class="smx-seg" role="group" aria-label="Map colour"><button data-act="color" data-v="missed" aria-pressed="${smxState.colorBy === 'missed'}">Services missed</button><button data-act="color" data-v="barrier" aria-pressed="${smxState.colorBy === 'barrier'}">Main barrier</button></div></section>
-    <section><h3>Who reaches all selected services</h3>${smxGroupBars(all)}</section>
+    <section><h3>Who reaches all selected services</h3>${smxGroupBars(all, true)}
+      <p class="smx-note">Map unit follows <b>Scale</b> (left bar): ${{ building: 'buildings — raised homes = these people miss a service there (per-home group shares are a synthetic spread of the district value)', hex: 'hexagons — colour = number of these people who miss a service', district: 'districts — colour = number of these people who miss a service' }[smxScaleLevel()]}.</p>
+      <h3 style="margin-top:10px">${smxGroup() ? `Where ${smxGroup().noun} miss a service` : 'Which areas are affected'}</h3>${smxAffectedList()}</section>
     <section><h3>Main barrier in the whole city</h3>${smxBarrierBar(all)}</section>
     <section><h3>${smxState.pins.length ? 'Pinned districts × services' : 'Income fifths × services'}</h3>
       <p class="smx-note">Share of residents within target by ${SMX_MODE_LABEL[m].toLowerCase()}. Green = better than the city, red = worse.</p>

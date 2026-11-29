@@ -50,6 +50,7 @@ const smxState = {
   step: null,                      // null = all selected; k = first k selected (Play)
   pins: [],                        // district (RegSO) codes, max 4
   colorBy: 'missed',               // 'missed' | 'barrier'
+  group: null,                     // null | SMX_GROUPS id: map shows where that group misses services
   pulseUntil: 0,
 };
 
@@ -177,11 +178,11 @@ async function smxEnsureCodes(onProgress) {
 
 // ---------- aggregates ----------
 const SMX_GROUPS = [
-  { id: 'all', label: 'Everyone', w: p => p.__synthPop },
-  { id: 'kid', label: 'Children', w: p => p.__synthPop * (p.__synthChild || 0) },
-  { id: 'old', label: 'Older people', w: p => p.__synthPop * (p.__synthElder || 0) },
-  { id: 'low', label: 'Low income', w: p => (Number.isFinite(p.__synthIncome) && smxData?.lowInc != null && p.__synthIncome <= smxData.lowInc) ? p.__synthPop : 0 },
-  { id: 'high', label: 'High income', w: p => (Number.isFinite(p.__synthIncome) && smxData?.highInc != null && p.__synthIncome >= smxData.highInc) ? p.__synthPop : 0 },
+  { id: 'all', label: 'Everyone', noun: 'residents', w: p => p.__synthPop },
+  { id: 'kid', label: 'Children', noun: 'children', w: p => p.__synthPop * (p.__synthChild || 0) },
+  { id: 'old', label: 'Older people', noun: 'older people', w: p => p.__synthPop * (p.__synthElder || 0) },
+  { id: 'low', label: 'Low income', noun: 'low-income residents', w: p => (Number.isFinite(p.__synthIncome) && smxData?.lowInc != null && p.__synthIncome <= smxData.lowInc) ? p.__synthPop : 0 },
+  { id: 'high', label: 'High income', noun: 'high-income residents', w: p => (Number.isFinite(p.__synthIncome) && smxData?.highInc != null && p.__synthIncome >= smxData.highInc) ? p.__synthPop : 0 },
 ];
 
 // Share of residents (or of a group) reaching ALL applied services by `mode`.
@@ -194,6 +195,80 @@ function smxShare(ids, mode, weightFn = p => p.__synthPop, cats = smxApplied()) 
     W += w; if ((A & ~p._smx[mi]) === 0) R += w;
   }
   return W > 0 ? R / W : NaN;
+}
+function smxGroup() { return smxState.group ? SMX_GROUPS.find(g => g.id === smxState.group) : null; }
+// Districts ranked by how many residents of group `g` miss >= 1 applied service
+// (absolute people, the planner's unit), with that district's share of the group missing.
+function smxAffectedDistricts(g, mode = smxState.mode) {
+  if (!smxData || !g) return { rows: [], total: 0 };
+  const feats = baseCityFC.features, A = smxMaskOf(smxApplied()), mi = smxModeIdx(mode), rows = [];
+  let total = 0;
+  for (const [d, ids] of smxData.byDeso) {
+    let W = 0, M = 0;
+    for (const fi of ids) { const p = feats[fi].properties, w = g.w(p); if (!(w > 0)) continue; W += w; if (A & ~p._smx[mi]) M += w; }
+    if (M > 0) rows.push({ d, missing: M, group: W, share: M / W });
+    total += M;
+  }
+  rows.sort((a, b) => b.missing - a.missing);
+  return { rows, total };
+}
+// ---------- area units: the map follows FAVE's Scale (buildings / meso hexagons / districts) ----------
+// At meso and district scale each area is coloured by how many people of the chosen
+// group (Everyone if none) live there and miss >= 1 applied service (absolute people).
+// Why areas: child / elder shares are SCB district values spread synthetically over
+// homes (every home > 0), so per-home group maps mark the same homes for every group.
+const SMX_DIST_RAMP = [[254, 240, 217], [253, 204, 138], [252, 141, 89], [227, 74, 51], [179, 0, 0]];
+function smxScaleLevel() {
+  if (typeof districtView !== 'undefined' && districtView) return 'district';
+  if (typeof mezoView !== 'undefined' && mezoView) return 'hex';
+  return 'building';
+}
+function smxNiceStep(x) { const e = Math.pow(10, Math.floor(Math.log10(x))), f = x / e; return (f < 2 ? 1 : f < 2.5 ? 2 : f < 5 ? 2.5 : 5) * e; }   // rounded DOWN so 4*step <= 0.8*max: darkest class is never empty
+function _smxHexOf(fi) {
+  const h3 = window.h3, res = (typeof resolveMezoResolution === 'function') ? resolveMezoResolution() : null;
+  if (!h3 || res == null) return null;
+  const p = baseCityFC.features[fi].properties;
+  if (p._smxHexRes !== res) {
+    let c = null; try { c = turf.centroid(baseCityFC.features[fi]).geometry.coordinates; } catch {}
+    p._smxHex = c ? h3LatLngToCell(h3, c[1], c[0], res) : null; p._smxHexRes = res;
+  }
+  return p._smxHex;
+}
+let _smxAreaCache = { key: '' };
+function smxAreaCounts(level = smxScaleLevel()) {
+  const g = smxGroup() || SMX_GROUPS[0];
+  const key = `${smxTick}|${g.id}|${smxState.mode}|${level}|${typeof mezoResolution !== 'undefined' ? mezoResolution : ''}`;
+  if (_smxAreaCache.key === key) return _smxAreaCache;
+  const feats = baseCityFC.features, A = smxMaskOf(smxApplied()), mi = smxModeIdx(), m = new Map();
+  for (const fi of (smxData?.counted || [])) {
+    const p = feats[fi].properties, w = g.w(p); if (!(w > 0)) continue;
+    const u = level === 'district' ? p._smxDist : _smxHexOf(fi); if (!u) continue;
+    let r = m.get(u); if (!r) { r = { missing: 0, group: 0 }; m.set(u, r); }
+    r.group += w; if (A & ~p._smx[mi]) r.missing += w;
+  }
+  let max = 0; for (const r of m.values()) max = Math.max(max, r.missing);
+  const step = max > 0 ? smxNiceStep(max / 5) : 1;
+  _smxAreaCache = { key, m, g, level, step, breaks: [1, 2, 3, 4].map(k => k * step) };   // class k: [k*step, (k+1)*step)
+  return _smxAreaCache;
+}
+function smxDistClass(v, breaks) { let k = 0; while (k < breaks.length && v >= breaks[k]) k++; return k; }
+function smxDistrictCodeOf(q) { return q.regsokod || q.Regso || q.regso || q.RegSO || q.deso || q.Deso || null; }
+function _smxAreaColor(level, key) {
+  const { m, breaks } = smxAreaCounts(level), r = key ? m.get(key) : null;
+  if (!r || !(r.group > 0)) return [235, 235, 235, 60];           // nobody of this group counted
+  if (!(r.missing > 0)) return [...SMX_REACH_ALL_COLOR, 170];      // all reach every service
+  return [...SMX_DIST_RAMP[smxDistClass(r.missing, breaks)], 210];
+}
+// Hooks: views/overlays.js districtOverlayColor / mezoOverlayColor call these first.
+function serviceMixAreaActive() { return serviceMixActive() && !!smxData; }
+function serviceMixDistrictColor(props) { return _smxAreaColor('district', smxDistrictCodeOf(props || {})); }
+function serviceMixHexColor(d) { return _smxAreaColor('hex', d?.hex); }
+// District click at district scale pins it (same as clicking a home at building scale).
+function smxPinDistrictCode(code) {
+  if (!code || !smxData?.byDeso.has(code)) return false;
+  const i = smxState.pins.indexOf(code);
+  if (i >= 0) smxState.pins.splice(i, 1); else { if (smxState.pins.length >= 4) smxState.pins.shift(); smxState.pins.push(code); }
+  if (typeof smxRender === 'function') smxRender(); smxRepaint(); return true;
 }
 function smxIdsFor(deso) { return deso ? (smxData?.byDeso.get(deso) || []) : (smxData?.counted || []); }
 function smxDesoName(d) {
@@ -251,6 +326,12 @@ function serviceMixColorForFeature(f) {
   if (!smxCounted(p)) return FAIR_UNCOUNTED_COLOR;
   if (smxState.pins.length && !smxState.pins.includes(p._smxDist)) return [190, 190, 190, 70];
   const missed = smxMissedMask(p);
+  const g = smxGroup();
+  if (smxScaleLevel() !== 'building') return [205, 205, 205, 80];   // hexagons / districts carry the colour
+  if (g) {   // "Who reaches all": only homes of this group that miss a service keep colour
+    if (!(g.w(p) > 0)) return [200, 200, 200, 60];
+    if (!missed) return SMX_REACH_ALL_COLOR;
+  }
   if (smxState.colorBy === 'barrier') {
     if (!missed) return SMX_REACH_ALL_COLOR;
     for (const c of _smxDistrictBarrierOrder(p._smxDist)) if (missed & (1 << SMX_CATS.indexOf(c))) return SMX_CAT_COLOR[c];
@@ -266,6 +347,9 @@ function serviceMixElevation(f, base) {
   const p = f.properties || {};
   if (!smxCounted(p)) return base;
   if (smxState.pins.length && !smxState.pins.includes(p._smxDist)) return 0;
+  const g = smxGroup();
+  if (smxScaleLevel() !== 'building') return 0;
+  if (g && (!(g.w(p) > 0) || !smxMissedMask(p))) return 0;
   if (p._smxPulse && performance.now() < smxState.pulseUntil) return base + 45;
   return base;
 }
@@ -296,6 +380,14 @@ function smxUpdateLegend(leg) {
     if (labels) labels.innerHTML = '<span>Misses many</span><span>Misses 1</span><span>Reaches all</span>';
     if (note) note.textContent = `Building colour = how many of the ${n} selected services residents cannot reach within target by ${SMX_MODE_LABEL[smxState.mode].toLowerCase()}. Grey = no residents / not urban.`;
   }
+  const g = smxGroup();
+  const lvl = smxScaleLevel();
+  if (lvl !== 'building' && smxData) {
+    const { breaks, step, g: gg } = smxAreaCounts(lvl), r = v => Math.round(v).toLocaleString('en'), unit = lvl === 'district' ? 'District' : 'Hexagon';
+    if (ramp) ramp.style.background = `linear-gradient(to right, ${SMX_DIST_RAMP.map((c, i) => `rgb(${c}) ${i * 20}% ${(i + 1) * 20}%`).join(', ')})`;
+    if (labels) labels.innerHTML = `<span>Fewer than ${r(breaks[0])}</span><span>${r(breaks[3])} or more</span>`;
+    if (note) note.innerHTML = `${unit} colour = how many ${gg.noun} live there and miss at least one of the ${n} selected services by ${SMX_MODE_LABEL[smxState.mode].toLowerCase()}. Each step is ${r(step)} more people. Pale green = all reach every service. Light grey = no ${gg.noun} counted.`;
+  } else if (g && note) note.textContent = `Showing where ${g.noun} miss at least one of the ${n} selected services by ${SMX_MODE_LABEL[smxState.mode].toLowerCase()} (raised, coloured). Pale and flat = they reach all. Faint grey = no ${g.noun} counted there.`;
   leg.querySelectorAll('.legend-tab').forEach(b => b.setAttribute('data-active', String(b.dataset.colorvar === 'servicemix')));
   const slot = leg.querySelector('#legendScaleSlot'); if (slot) slot.setAttribute('data-disabled', 'true');
 }

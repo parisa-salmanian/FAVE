@@ -1402,6 +1402,7 @@ async function handleDistrictClick(info) {
   const feat = info?.object;
   const at = info?.coordinate;
   if (!feat || !at) return;
+  if (typeof serviceMixAreaActive === 'function' && serviceMixAreaActive() && smxPinDistrictCode(smxDistrictCodeOf(feat.properties || {}))) return;
   const props = feat.properties || (feat.properties = {});
   const additive = isAdditiveSelectionEvent(info?.srcEvent);
 
@@ -1465,6 +1466,7 @@ function districtOverlayScore(props = {}) {
 
 
 function districtOverlayColor(props = {}) {
+  if (typeof serviceMixAreaActive === 'function' && serviceMixAreaActive()) return serviceMixDistrictColor(props);
   if (transitionAnimActive && transitionHasData) {
     return transitionDistrictColor(props);
   }
@@ -1531,7 +1533,8 @@ function createDistrictFairnessLayer() {
         (typeof priorityZonesActive !== 'undefined' ? priorityZonesActive : false),
         (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0),
         (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''),
-        (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness')
+        (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'),
+        (typeof smxTick !== 'undefined' ? smxTick : 0)
       ]
     }
   });
@@ -1552,6 +1555,7 @@ function mezoOverlayScore(props = {}) {
 }
 
 function mezoOverlayColor(props = {}) {
+  if (typeof serviceMixAreaActive === 'function' && serviceMixAreaActive()) return serviceMixHexColor(props);
   if (transitionAnimActive && transitionHasData) {
     return transitionMezoColor(props);
   }
@@ -1676,7 +1680,8 @@ function createMezoHexLayer() {
         (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0),
         (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''),
         (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'),
-        transitionAnimActive
+        transitionAnimActive,
+        (typeof smxTick !== 'undefined' ? smxTick : 0)
       ]
     }
   });

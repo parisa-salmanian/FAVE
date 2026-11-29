@@ -224,6 +224,8 @@ areas read as more unfair (closer to how planners assess equity):
   zero-resident buildings outside the kommun (Malmö/Göteborg/Stockholm extracts).
 - "Inequality counted per" control in the top bar (shell.js; branch
   fix/clean-equity-model; state `fairCleanEquity`, `setInequalityUnit`):
+  DEFAULT = "Urban resident" since 29 Nov 2026; "Building" is kept as the original
+  paper index for comparison.
   "Building" = original index above (unchanged). "Urban resident" = new index:
   per building, for each selected service, travel time (nearest-facility network
   metres / mode speed; transit = stop-network time; `travelMinutesFromDistOut`)
@@ -255,7 +257,22 @@ Legend tab **Services** (`mapColorVar === 'servicemix'`), a lens like Supply/Pri
 - `views/serviceMixPanel.js` + `assets/css/servicemix.css`: right panel (services in build
   order, mode buttons with city shares, Play = add one at a time with a pulse on homes that
   lose a service, resident-group icon bars, IF-City-style group x service matrix, pinned
-  district comparison with main-barrier bar, build-up chart, edit log). A map click in this
+  district comparison with main-barrier bar, build-up chart, edit log).
+  Group rows under "Who reaches all selected services" are buttons (`smxState.group`):
+  the map keeps colour + height only on homes where that group lives AND misses >= 1
+  applied service (rest pale/flat, homes without the group faint grey), and the panel
+  lists districts by number of that group's people missing a service
+  (`smxAffectedDistricts`, absolute counts + share of the district's group); a row pins it.
+  The Services map follows FAVE's Scale buttons (`smxScaleLevel`): buildings = per-home
+  colours (group highlight above); meso = H3 hexagons, districts = districtFC, both
+  coloured by people of the chosen group (Everyone if none) who miss >= 1 applied service
+  (`smxAreaCounts`, 5 absolute classes, step = nice number <= max/5, per group), via
+  hooks at the top of `districtOverlayColor` / `mezoOverlayColor` (overlays.js; smxTick in
+  their updateTriggers). District click at district scale pins (`smxPinDistrictCode`).
+  Why areas: child/elder shares are SCB district values spread synthetically over homes
+  (every home > 0), so per-home group maps mark the same homes for Everyone/Children/Older.
+  Panel opens with the 4 everyday services unless the user ticked a subset of POIs
+  (FAVE ships with all ticked; all 10 by walk = ~0%). Percent shows <1% / >99%. A map click in this
   view pins/unpins the home's district (`smxHandleClick`, hooked at the top of
   `handleClick`); unpinned buildings grey out and lie flat, the map flies to the pins.
 - Hooks: `views/layers.js` (colour precedence 4a1, elevation, transitions only while

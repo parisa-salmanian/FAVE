@@ -100,8 +100,8 @@
         <div class="field">
           <span class="field-label">Inequality counted per</span>
           <div class="segmented">
-            <button data-active="true" data-ineq-unit="buildings" type="button" data-tooltip="Original FAVE index: every building counts once; score = access × building-size and district-need weights" data-tooltip-pos="below" aria-label="Count inequality per building (original)">Building</button>
-            <button data-active="false" data-ineq-unit="residents" type="button" data-tooltip="New index: every resident of the urban area counts once; score = plain access. Buildings without residents count zero." data-tooltip-pos="below" aria-label="Count inequality per urban resident (new)">Urban resident</button>
+            <button data-active="false" data-ineq-unit="buildings" type="button" data-tooltip="Original FAVE index (as in the earlier paper, kept for comparison): every building counts once; score = access × building-size and district-need weights" data-tooltip-pos="below" aria-label="Count inequality per building (original)">Building</button>
+            <button data-active="true" data-ineq-unit="residents" type="button" data-tooltip="New index: every resident of the urban area counts once; score = plain access. Buildings without residents count zero." data-tooltip-pos="below" aria-label="Count inequality per urban resident (new)">Urban resident</button>
           </div>
         </div>
       </div>
