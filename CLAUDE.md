@@ -122,6 +122,51 @@ building, so what-if before/after were two different models. `transit`
 mode uses its own network (see above); `USE_TRAVEL_TIME` still gates live OSRM
 only.
 
+**What-if REMOVALS on the network (added 17 Dec 2026).** Matrices baked by the updated
+`tools/bake_routing.py` also carry `"i"` = the index of each of the nearest 10 POIs in
+`pois/<cat>.geojson` (`n: 10`). At runtime `routingWithoutRemoved` (routingMatrix.js) drops a removed POI's
+entries, so the category STAYS on network distances (fairness.js `netCtx.removed`, serviceMixLens.js too);
+only if fewer than 3 entries survive does that building use straight line × the measured detour. Categories
+whose matrix has no `"i"` keep the old behaviour (removal -> haversine). So far re-baked with ids:
+ALL 7 cities × all categories × walking/cycling/driving (17 Dec 2026, tools/rebake_ids.sh). Re-bake one with
+`.venv/bin/python tools/bake_routing.py --cities <city> --cats <cat> --force` (needs the local OSRM servers:
+`tools/osrm/run_osrm.sh`, Docker). `tools/update_routing_new_pois.py` does not track ids and drops `"i"`.
+
+**Göteborg pharmacies = official register (17 Dec 2026).** `cities/goteborg/pois/pharmacy.geojson` is now
+Läkemedelsverket's apoteksregister (CC BY 4.0), geocoded offline against OSM address points, plus OSM-only
+pharmacies > 1 km from any register entry; distance/industrial units removed (93). OSM alone missed ~25 %.
+The old OSM set is kept as `pharmacy_osm.geojson`. Pipeline: `tools/actassume/geocode_register.py`, `final_pharm.py`.
+
+**Fixed before/after colour scale (17 Dec 2026).** `normalizeBenefitsToScores` (fairness.js) stores the p10..p95
+ruler of the last run WITHOUT what-if edits (`FAIR_NORM_REF`, per city|mode|services|unit|tag) and reuses it for
+runs WITH edits, so the same colour means the same access before and after. The Urban resident unit already
+uses fixed classes.
+
+## "Act or Assume?" (exact frontier of actions vs conceded assumptions; added 17 Dec 2026)
+
+Entry under the Robustness tab (`#actAssumeEntry`), full view `#aaOverlay` (docked left, map live), Göteborg only.
+Claim (N-1): every single closure of an unprotected pharmacy leaves at most X poorer residents with no pharmacy
+within reach. Version axes (planner-facing): mode (walk / walk+GTFS transit), target 15–30 min, walking speed
+5/4/3.5, poverty (DeSO income quartile / third / SCB RegSO area type 1–2), closure unit (pharmacy / centrum), X.
+Actions: protect an existing pharmacy, add one at a vårdcentral (1177 list), add one at an SCB retail centre.
+The backend MILP (`api/robustness/actassume.py`, scipy/HiGHS, exact) returns per k the minimal options to concede,
+ALL equally cheap statements, and per version WHY the claim holds: true as is / made true by action / still
+false / assumed away. View (`views/actAssume.js`, `assets/css/actassume.css`): ladder (rungs = k; action tokens
+in fixed site columns joined across rungs; option chips per statement, dark = conceded by every statement),
+frontier overview (all frames), version grid in the same 3-state code, map layers (protected / added sites,
+worst remaining closure ✕ and the homes it strands, sole dependants of protected sites; hook in layers.js).
+"Buy back": click a conceded chip -> re-solve with that option kept -> "refusing it costs N more actions".
+Frames: `api/robustness/actassume_frames.json` (City walkers / VGR transit / whole space; PLACEHOLDERS written
+before solving, until real planners confirm). Endpoints `/robustness/actassume/{meta,frontier,footprint}`.
+Bake (dev only): `tools/actassume/` build_graph.py (walk graph, wide buffer) -> gtfs_extract.py (GTFS Sverige 2,
+Tue 2026-11-10, arrive 10:30–11:15) -> care_v3.py (walk + transit minutes facility×home, candidates) ->
+bake_model.py -> `cities/goteborg/actassume/{model.npz, meta.json}` (homes grouped exactly per scenario).
+External inputs live in FAVE_novelty_notes/35_.../extdata_small (register, 1177, TAB6586, Handelsområden, GTFS).
+Check: the N-1 numbers from FAVE's own OSRM matrices + synthpop match the bake within ~4 %
+(Rymdtorget 15,742 vs 15,179 poor stranded; FAVE_novelty_notes/47_fave_internal_check).
+`tools/local_osm_graph.py` walk filter now keeps `highway=cycleway` with foot=yes/designated/permissive (Swedish
+shared paths; without it Stockholm's walk graph split in two). Walk 2SFCA bakes made via the local pbf predate it.
+
 ## Public transport ("transit") accessibility mode
 
 `transit` is a travel mode alongside walking/cycling/driving in the fairness
@@ -278,6 +323,79 @@ Legend tab **Services** (`mapColorVar === 'servicemix'`), a lens like Supply/Pri
 - Hooks: `views/layers.js` (colour precedence 4a1, elevation, transitions only while
   active, `smxTick` triggers), `lib/supplyProvisionLens.js` (`setMapColorVar` enter/leave,
   legend owner, help text), `views/shell.js` (tab), `index.html` (scripts + css).
+
+## Reason Grid / robustness view (branch feature/reason-grid; replaces the Compare tab)
+
+Inspector tab **Robustness** = short summary + "Open Reason Grid" button, which opens a
+full-screen view ported from the prototype page (FAVE_multiverse/app/grid.html, same d3 drawing).
+Every reasonable version (spec) of the fairness model is one grid cell (1,728 = mode 4 x
+bundle 3 x measure 8 x weights 2 x need 3 x unit 3; unit 'district' is implemented but off by
+default, add it in config for 2,304); dark = the verdict is true. Shows exact minimal reasons (ASP), two planners' frames (certain / never /
+depends), FAVE's current setting as the ★ cell, smallest flip from it, smallest
+concession, council agenda. Port of ~/Projects/FAVE_multiverse (reproduces its numbers exactly).
+- **Config, not code:** `api/robustness/config.json` holds decisions, options, labels,
+  verdict rules (worst share, beyond-target threshold, prorich index, what-if index +
+  `min_rel_change`), beliefs, planner frames (PLACEHOLDER until real planners answer) and
+  layout rules. Change it + restart the backend; nothing else needed.
+- Bake: `python tools/bake_robustness.py [city...]` -> `cities/<key>/robustness/inputs.npz`
+  (nearest-3 network metres per mode/category from the routing matrices, transit minutes on
+  the stop network, synthpop pop/income/needZ/DeSO, per-category detour factor). ~1 min all 7.
+- Backend `api/robustness/`: `model.py` (all specs + verdicts, cached per city: Växjö 1.6 s,
+  Stockholm 8.3 s first call), `reason.py` (clingo: status, minimal reasons, flips, debate;
+  `python -m api.robustness.reason <city>` runs the brute-force selftest), `layout.py` +
+  `grid_asp.py` (grid order so each reason is one block), `decide.py` (concession, agenda),
+  `routes.py` (`/robustness/meta|baseline|scenario|status|grid|explain|concede|agenda`).
+  Needs `clingo==5.8.3` (local solver, no network).
+- Verdicts: `worst` (DeSO in bottom 20 %), `beyond` (absolute: DeSO mean time/target > 1;
+  need and measure do not enter it), `prorich` (CI > 0), `whatif` (index after <= before x
+  (1 - min_rel_change)). What-if: added POIs = straight line x routingDetourFactor merged with
+  the baked distances; edited buildings remove POIs within 50 m and that category falls back
+  to straight line x detour (same limits as FAVE's runtime).
+- Unit `district` (optional) = each DeSO counts once in the city indices (DeSO scores
+  resident-weighted). Beliefs whose options are switched off are dropped automatically.
+  `layout.plain` in config = the prototype's plain order.
+- Frontend `views/reasonGrid.js` + `assets/css/reasongrid.css`; hooks in `views/inspector.js`
+  (tab refresh, building click -> its DeSO) and `lib/state.js` (unit change). FAVE's setting ->
+  spec mapping is in `faveSetting()`: bundle and measure are the NEAREST version (flagged);
+  it is the ★ cell. Full view = `#rgOverlay` (Esc closes); needs the global `d3`.
+- **Grid ↔ map linking (the technique claim, added 11 Dec 2026).** `#rgOverlay` docks LEFT
+  (62vw); FAVE's map stays live on the right (map padded with `easeTo`). `/robustness/districts`
+  sends, per DeSO, the verdict of EVERY version as a hex bitset (worst + beyond), so the browser
+  colours the map for any version set instantly: default = planners' certainty per DeSO
+  (both / only A / only B / possible / never); hover a cell / reason / agenda vote = share of
+  those versions that flag each DeSO. Layer `reason-grid-deso` (deso.geojson) is injected in
+  `views/layers.js updateLayers()`; rural DeSOs (code letter ≠ C) drawn faint. Map click on a
+  DeSO = statement for that district. Grid cell click = `applyToFave()`: sets travel mode,
+  services (bundle → `.poi-check`), counting unit, one debounced recompute; the DeSO layer shows
+  the exact version (measure / need / weights FAVE can't express are listed in the panel).
+- **Population = FAVE's** (config `population`): only urban DeSOs (code letter C) outside the districts
+  FAVE drops (`exclude_districts` must match `EXCLUDED_DISTRICTS` in `models/districts.js`), so the map and
+  the indices cover the same residents as FAVE (Växjö: 39 DeSOs, the 7 dropped rural districts are gone).
+- **Map glyphs (11 Dec 2026, replaces the DeSO fill colour):** every district carries a small copy of the
+  grid in the SAME layout (same position = same version; dark = district flagged in that version), drawn on
+  a 2D canvas `#rgGlyphCanvas` in the map container (no fill colour, FAVE's fairness colours stay). Zoom:
+  full (1–2 px per version) or coarse (leading decisions per axis, shade = share); greedy no-overlap
+  placement, largest population first. Only districts flagged in >= 1 version get a box; never-flagged =
+  hollow ring, no room = small orange dot. One colour only (the grid's "true" orange on near-white; planner
+  frames stay in the big grid). Key in the map corner (`#rgMapKey`, `renderMapKey`); tooltips show the RegSO
+  name. Grid hover/reason/vote → same versions lit/outlined in every glyph; glyph hover → version outlined in
+  the grid (`markGridCells`); glyph click → statement for that district + run that version in FAVE.
+  Planner wording: "always true / always false / depends on other choices — in N versions A accepts".
+- **Map selection → statement → exact reasons:** "Select districts on the map" (lasso) or shift+click
+  glyphs → `concl.deso` = list of codes; backend `conclusion_vector` = ALL of them flagged (`match:'any'` =
+  at least one), so every reasoning endpoint (reasons, flips, concession, agenda) works on the selection.
+- `/robustness/shared_layout` = one grid order for the city verdict + all districts certain for
+  a planner (ASP, ~40–65 s first time per city+frames; cached in `api_data/robustness/`). The UI
+  switches to it when ready, so the grid does not reshuffle between statements. Cells never go
+  below 11 px so every level keeps a text label (the grid scrolls instead).
+- **Study conditions** (`?rg=grid|ordered|list`, `?study=1` hides the switch + Layout box and
+  locks the order): `grid` = Reason Grid; `ordered` = same solver order, baseline tools, no reason
+  blocks/frames (separates layout from encoding); `list` = baseline (plain order, filter per
+  decision, "show A/B accepts", reasons table; row hover fades other cells, row click filters).
+  Same statements, map link, text facts and 8 reasons in all three. `faveReasonGrid.exportLog()`
+  downloads the interaction log. Design + reviewer confounds: FAVE_novelty_notes/34_study_baseline_11dec.md.
+- Key figure: `python tools/figures/key_figure.py [city deso] [--shared] [--concession]` → PDF/PNG/JSON
+  in `api_data/figures/`; case search `tools/figures/find_key_case.py`.
 
 ## Synthetic per-building population (EpiCity dasymetric model)
 
