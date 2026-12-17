@@ -208,6 +208,11 @@ button.chatbot-toggle,
   color: var(--ink);
   border-color: var(--line);
 }
+.fave-topbar .icon-btn[data-active="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
 
 /* === Left rail === */
 .fave-rail {

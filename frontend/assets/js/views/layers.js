@@ -60,8 +60,10 @@ function createCityLayer(grayBackdrop) {
     ...common,
     extruded:true,
     stroked:false,
-    opacity:0.95,
-    material: BUILDING_MATERIAL,
+    opacity: window.faveCartoon?.isOn?.() ? 1 : 0.95,
+    // Cartoon 3D map (views/cartoonMap.js): softer material under its own sun lighting while it is on.
+    material: window.faveCartoon?.buildingMaterial?.() || BUILDING_MATERIAL,
+    extensions: window.faveCartoon?.buildingExtensions?.() || [],
     getElevation: f => {
       const base = clampElev((f.properties?.height_m ?? f.properties?._mean ?? f.properties?.hojd ?? f.properties?.Hojd)) * heightScale;
       // Services view: unpinned districts lie flat; homes that just lost a service rise briefly.
@@ -167,7 +169,7 @@ function createCityLayer(grayBackdrop) {
 
     updateTriggers: {
       getElevation:[heightScale, fairActive, fairRecolorTick, (typeof smxTick !== 'undefined' ? smxTick : 0), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness')],
-      getFillColor:[fairActive, fairCategory, fairRecolorTick, drSelectionTick, drHasSelection, buildingTypeTick, selectedBuildingType, transitionAnimTick, transitionAnimActive, changeLogTick, changeCompareBaseline, pinnedChangeId, (typeof demoLensField !== 'undefined' ? demoLensField : ''), (typeof demoLensTick !== 'undefined' ? demoLensTick : 0), (typeof priorityZonesActive !== 'undefined' ? priorityZonesActive : false), (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0), (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'), (typeof supplyTick !== 'undefined' ? supplyTick : 0), (typeof smxTick !== 'undefined' ? smxTick : 0)]
+      getFillColor:[(window.faveCartoon?.isOn?.() || false), fairActive, fairCategory, fairRecolorTick, drSelectionTick, drHasSelection, buildingTypeTick, selectedBuildingType, transitionAnimTick, transitionAnimActive, changeLogTick, changeCompareBaseline, pinnedChangeId, (typeof demoLensField !== 'undefined' ? demoLensField : ''), (typeof demoLensTick !== 'undefined' ? demoLensTick : 0), (typeof priorityZonesActive !== 'undefined' ? priorityZonesActive : false), (typeof priorityZonesTick !== 'undefined' ? priorityZonesTick : 0), (typeof priorityNeedField !== 'undefined' ? priorityNeedField : ''), (typeof mapColorVar !== 'undefined' ? mapColorVar : 'fairness'), (typeof supplyTick !== 'undefined' ? supplyTick : 0), (typeof smxTick !== 'undefined' ? smxTick : 0)]
     }
   });
 }
@@ -203,7 +205,10 @@ function updateLayers() {
   const layers = [];
   const grayBackdrop = (viewMode === 'new' && !!selectedYear) || districtView || mezoView;
 
+  // Cartoon 3D map (views/cartoonMap.js): nature + roads below the buildings, trees above.
+  (window.faveCartoon?.layersBelow?.() || []).forEach(l => l && layers.push(l));
   const base = createCityLayer(grayBackdrop); if (base) layers.push(base);
+  (window.faveCartoon?.layersAbove?.() || []).forEach(l => l && layers.push(l));
   const hi = createHighlightLayer(selectedYear); if (hi) layers.push(hi);
   const mockOutline = createWhatIfMockBuildingsLayer(); if (mockOutline) layers.push(mockOutline);
   if (mezoView) {

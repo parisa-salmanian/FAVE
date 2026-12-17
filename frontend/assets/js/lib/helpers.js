@@ -16,8 +16,9 @@ function colorForOSMFeature(props) {
   return CATEGORY_COLORS["unknown"];
 }
 function baseBuildingColorForFeature() {
-  // Keep the default city view visually clean: use one neutral color for all buildings.
-  return DEFAULT_BUILDING_COLOR;
+  // Keep the default city view visually clean: use one neutral color for all buildings
+  // (near-white while the cartoon 3D map is on, views/cartoonMap.js).
+  return window.faveCartoon?.plainBuildingColor?.() || DEFAULT_BUILDING_COLOR;
 }
 function mockBuildingFillColor(feature) {
   const props = feature?.properties || {};

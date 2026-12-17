@@ -397,6 +397,22 @@ concession, council agenda. Port of ~/Projects/FAVE_multiverse (reproduces its n
 - Key figure: `python tools/figures/key_figure.py [city deso] [--shared] [--concession]` → PDF/PNG/JSON
   in `api_data/figures/`; case search `tools/figures/find_key_case.py`.
 
+## Cartoon 3D map (tree button in the top bar; added 17 Dec 2026, Växjö only so far)
+
+`views/cartoonMap.js` (`window.faveCartoon`): swaps the MapLibre style for an empty one (CSS sky gradient on
+`#mapContainer`) and deck.gl draws a pale land plane, pale nature/water (`cartoon/ground.geojson`), outlined roads
+(`cartoon/roads.geojson`) and low-poly trees (`cartoon/trees.json`, forests + parks > 2500 m², 70/50 m apart, fading
+out 5–12 km from the centre). Buildings keep FAVE's colours (near-white when uncoloured, `plainBuildingColor`), get a
+soft material + LightingEffect and subtle shader windows/doors that fade out when zoomed out (`buildingExtensions`).
+Hooks: `views/layers.js` (layersBelow/layersAbove, material, extensions), `lib/helpers.js`, `views/shell.js` (button).
+Nature colours must stay pale: the fairness ramp itself uses greens/blues. Bake (dev only, local OSM pbf + osmium):
+`.venv/bin/python tools/cartoon/bake_cartoon.py vaxjo 14.45 56.70 15.17 57.10 14.45 56.70 15.17 57.10`
+(other cities need their building file in `BLDG` and a centre in `CENTER`). Rejected earlier: vector PMTiles basemap,
+aerial photos, gable roofs, dense windows, saturated greens, trees in every green patch.
+
+**Data version for cached fetches:** routing matrices and baked POIs are fetched with `cache:'force-cache'`; bump
+`ROUTING_DATA_VERSION` (lib/routingMatrix.js) after any re-bake, or browsers keep the old files.
+
 ## Synthetic per-building population (EpiCity dasymetric model)
 
 The demand side of fairness/2SFCA needs residents *per building*, but SCB only

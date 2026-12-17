@@ -29,6 +29,7 @@
     minus: '<path d="M5 12h14"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
     close: '<path d="M18 6L6 18M6 6l12 12"/>',
+    tree: '<path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/>',
     moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
     vector: '<path d="M12 3v11"/><path d="M8 10.5 12 14.5l4-4"/><path d="M5 20h14"/>',
     recenter: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"/><circle cx="12" cy="12" r="8.2" opacity="0.45"/>',
@@ -109,6 +110,7 @@
       <div class="topbar-section">
         <button class="icon-btn" id="topExportBtn" data-tooltip="Export interface as vector SVG (opens in CorelDraw)" data-tooltip-pos="below" aria-label="Export interface as vector SVG" type="button">${svg('vector', 14)}</button>
         <button class="icon-btn" id="topResetViewBtn" data-tooltip="Reset map view — re-frame the whole city" data-tooltip-pos="below" aria-label="Reset map view" type="button">${svg('recenter', 14)}</button>
+        <button class="icon-btn" id="topCartoonBtn" data-active="false" data-tooltip="Cartoon 3D map: trees, nature, roads, roofs and windows (prototype)" data-tooltip-pos="below" aria-label="Toggle cartoon 3D map" type="button">${svg('tree', 14)}</button>
         <button class="icon-btn" id="topThemeBtn" data-tooltip="Toggle light/dark theme" data-tooltip-pos="below" aria-label="Toggle theme" type="button">${svg('moon', 14)}</button>
         <button class="icon-btn" id="topHelpBtn" data-tooltip="Help · FAVE guide" data-tooltip-pos="below" aria-label="Help" type="button">${svg('help', 14)}</button>
       </div>
@@ -1340,6 +1342,10 @@
       // Resolved at click time: assets/js/export/* loads after this module.
       if (window.FAVEExport?.run) window.FAVEExport.run();
       else console.warn('[FAVE] vector export module not loaded');
+    });
+    document.getElementById('topCartoonBtn')?.addEventListener('click', (e) => {
+      const on = !!window.faveCartoon?.toggle();
+      e.currentTarget.setAttribute('data-active', on ? 'true' : 'false');
     });
     document.getElementById('topThemeBtn')?.addEventListener('click', () => {
       const cur = document.body.getAttribute('data-theme') || 'light';
