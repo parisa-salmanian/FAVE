@@ -193,7 +193,7 @@ def shared_layout(req: dict = Body(...)):
     beliefsB = req.get('beliefsB') or []
     key = (city, tuple(sorted(beliefs)), tuple(sorted(beliefsB)))
     import hashlib
-    disk = model.ROOT / 'api_data' / 'robustness' / ('shared_' + hashlib.sha1((json.dumps(key) + json.dumps(model.DEC, sort_keys=True) + json.dumps(CFG.get('population'), sort_keys=True)).encode()).hexdigest()[:16] + '.json')
+    disk = model.ROOT / 'api_data' / 'robustness' / ('shared_' + hashlib.sha1((json.dumps(key) + json.dumps(model.DEC, sort_keys=True) + json.dumps(CFG.get('population'), sort_keys=True) + json.dumps(CFG.get('target_min'), sort_keys=True)).encode()).hexdigest()[:16] + '.json')
     def run():
         if key in _SHARED: return dict(_SHARED[key])
         if disk.exists():

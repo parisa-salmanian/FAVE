@@ -65,7 +65,7 @@ function travelTimeTargetsLine() {
   const cats = selectedServiceCats();
   if (cats.length < 2) return 'Change the target with the slider in POIs.';
   const name = (c) => (typeof prettyPOIName === 'function' ? prettyPOIName(c) : c);
-  return 'Targets: ' + cats.map(c => `${name(c)} ${serviceTargetFor(c)}′`).join(' · ') + ' (set in POIs).';
+  return `Target: ${serviceTargetFor(cats[0])}′ for every service (set in POIs).`;
 }
 
 function _setFairnessTabLabel(leg, text) {
@@ -153,7 +153,7 @@ function applyTravelTimeOverallMetric() {
 // POI sliders: weights 1–10 per building (original unit) or TARGET minutes per
 // service (Urban resident unit). Called on unit switch and popover sync.
 const POI_HINT_WEIGHTS = 'Select categories and weights (1–10). Map updates live.';
-const POI_HINT_TARGETS = 'Select services and set a target travel time for each (minutes). A shorter target means a higher priority.';
+const POI_HINT_TARGETS = 'Select services. One target travel time applies to every service (default 15 min); any slider changes it for all.';
 function applyWeightLock() {
   const pop = document.getElementById('shellPOIPopover');
   if (!pop) return;
@@ -189,9 +189,10 @@ function handleTargetSlider(rng, evType) {
   if (rng.dataset.mode !== 'target') return false;
   const cat = rng.dataset.cat;
   const v = Number(rng.value);
-  if (Number.isFinite(v) && v > 0) serviceTargetMin[cat] = v;
-  const num = document.querySelector(`#shellPOIPopover .shell-poi-numb[data-cat="${cat}"]`);
-  if (num) num.textContent = `${rng.value}′`;
+  // One target for all services: any slider sets every service and moves the other sliders with it.
+  if (Number.isFinite(v) && v > 0) Object.keys(serviceTargetMin).forEach(k => { serviceTargetMin[k] = v; });
+  document.querySelectorAll('#shellPOIPopover .shell-poi-weight[data-mode="target"]').forEach(r => { if (r !== rng) r.value = rng.value; });
+  document.querySelectorAll('#shellPOIPopover .shell-poi-numb').forEach(n => { if (n.textContent.endsWith('′')) n.textContent = `${rng.value}′`; });
   if (evType === 'change' && typeof recomputeFairnessAfterWhatIf === 'function') {
     clearTimeout(_targetRecomputeTimer);
     _targetRecomputeTimer = setTimeout(() => recomputeFairnessAfterWhatIf(), 50);

@@ -144,18 +144,17 @@ const TRANSIT_NEAREST_STOPS_K = 3;     // candidate stops to consider each end
 const EPI_SOCIO_STRENGTH = 0.5;        // on by default so demographics affect Gini
 const EPI_DEMOGRAPHICS_ENABLED = true;
 
-// "Inequality counted per: Urban resident" — default TARGET travel time (minutes)
-// per service: the user's priority, set per service with the POI sliders. Shorter
-// target = higher priority. Not a national standard (Sweden has none for these
-// services); a planner-adjustable starting point, report results + sensitivity.
+// "Inequality counted per: Urban resident" — ONE target travel time for every service
+// (17 Dec 2026; before: 10–45 min per service, our own picks with no source). 15 min follows the
+// x-minute-city literature (Moreno et al. 2021 Smart Cities 4(1); Staricco 2022 J. Urban Mobility 2;
+// Olivari et al. 2023 J. Urban Mobility 4); Trafikanalys PM 2025:2 uses 10 and 20 min for all
+// services and modes -> report 10 / 15 / 20 as the sensitivity check. One slider sets all services.
+const SERVICE_TARGET_MIN_UNIFIED = 15;
 const SERVICE_TARGET_MIN_DEFAULT = {
-  grocery: 10, kindergarten: 10,
-  school_primary: 15, healthcare_center: 15,
-  pharmacy: 20, school_high: 20,
-  dentistry: 30, veterinary: 30,
-  hospital: 45, university: 45,
+  grocery: 15, kindergarten: 15, school_primary: 15, healthcare_center: 15, pharmacy: 15,
+  school_high: 15, dentistry: 15, veterinary: 15, hospital: 15, university: 15,
 };
-const SERVICE_TARGET_MIN_FALLBACK = 20;
+const SERVICE_TARGET_MIN_FALLBACK = SERVICE_TARGET_MIN_UNIFIED;
 const SERVICE_TARGET_SLIDER = { min: 5, max: 60, step: 5 };
 const IF_CITY_REFERENCE_SPEED_KMH = IF_CITY_MODE_SPEED_KMH.walking;
 

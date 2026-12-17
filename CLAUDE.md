@@ -274,8 +274,9 @@ areas read as more unfair (closer to how planners assess equity):
   "Building" = original index above (unchanged). "Urban resident" = new index:
   per building, for each selected service, travel time (nearest-facility network
   metres / mode speed; transit = stop-network time; `travelMinutesFromDistOut`)
-  divided by that service's TARGET time (`serviceTargetMin`, defaults
-  `SERVICE_TARGET_MIN_DEFAULT` in config.js, set with the POI sliders in minutes);
+  divided by the TARGET time (`serviceTargetMin`; since 17 Dec 2026 ONE target for all services,
+  15 min, `SERVICE_TARGET_MIN_UNIFIED` in config.js, cited to the x-minute-city literature + Trafikanalys
+  10/20-min levels; any POI slider sets all services; api/robustness/config.json `target_min` must match);
   ONE service selected: value = time / target (legend in minutes); SEVERAL: value = number of selected services beyond target (no route counts as beyond), 5 classes with step ceil(n/5) (`missedClassLevel`). Non-compensatory either way. Weighted by
   synthetic residents of URBAN DeSOs (SCB code letter C; what-if mock buildings
   use `__mockCapacity`). GE(2)/Gini resident-weighted on that ratio; CI =
