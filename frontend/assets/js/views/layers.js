@@ -219,6 +219,11 @@ function updateLayers() {
     if (districtBorder) layers.push(districtBorder);
   }
 
+  // Reason Grid (views/reasonGrid.js): districts coloured by the grid's selection while it is open.
+  const rgLayer = window.faveReasonGrid?.mapLayer?.(); if (rgLayer) layers.push(rgLayer);
+  // Act or Assume? (views/actAssume.js): protected/added sites, worst remaining closure and who it strands.
+  (window.faveActAssume?.mapLayers?.() || []).forEach(l => l && layers.push(l));
+
   const poiSymbols = createPOIPointLayer(); if (poiSymbols) layers.push(poiSymbols);
   const poiBldg = createPOIBuildingMarkerLayer(); if (poiBldg) layers.push(poiBldg);
 

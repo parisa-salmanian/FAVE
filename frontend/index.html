@@ -20,6 +20,8 @@
   <link rel="stylesheet" href="assets/css/shell.css"/>
   <link rel="stylesheet" href="assets/css/inspector.css"/>
   <link rel="stylesheet" href="assets/css/servicemix.css"/>
+  <link rel="stylesheet" href="assets/css/reasongrid.css"/>
+  <link rel="stylesheet" href="assets/css/actassume.css"/>
 
   <style>
     html, body { height: 100%; margin: 0; }
@@ -1082,7 +1084,7 @@
           </li>
 
           <li class="nav-item ms-auto">
-            <button id="inspectorToggleBtn" type="button" title="Toggle Fairness/Stats/Compare inspector">
+            <button id="inspectorToggleBtn" type="button" title="Toggle Fairness/Stats/Robustness inspector">
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="8,1 14,4.5 14,11.5 8,15 2,11.5 2,4.5"/>
               </svg>
@@ -1132,14 +1134,15 @@
         </svg>
         Stats
       </button>
-      <button class="inspector-tab" data-tab="compare" data-active="false" type="button">
+      <button class="inspector-tab" data-tab="robustness" data-active="false" type="button" title="Reason Grid: does the verdict hold in every reasonable version of the model?">
         <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="3" y1="3" x2="3" y2="13"/>
-          <line x1="13" y1="3" x2="13" y2="13"/>
-          <line x1="3" y1="6" x2="9" y2="6"/>
-          <line x1="13" y1="10" x2="7" y2="10"/>
+          <rect x="2" y="2" width="12" height="12"/>
+          <line x1="2" y1="6" x2="14" y2="6"/>
+          <line x1="2" y1="10" x2="14" y2="10"/>
+          <line x1="6" y1="2" x2="6" y2="14"/>
+          <line x1="10" y1="2" x2="10" y2="14"/>
         </svg>
-        Compare
+        Robustness
       </button>
       <button id="inspectorCloseBtn" class="insp-icon-btn" title="Close inspector" type="button" aria-label="Close">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
@@ -1248,29 +1251,10 @@
         <p class="ramp-help">Population-weighted mean accessibility per demographic group (terciles of each DESO attribute, weighted by residents). A positive gap means the at-risk group is underserved.</p>
       </div>
 
-      <!-- Compare tab -->
-      <div class="insp-pane" data-tab="compare" data-active="false">
-        <h3 class="section-title">Scale comparison</h3>
-        <div class="compare-grid">
-          <div>
-            <div class="insp-tiny">Macro</div>
-            <div class="c-num" id="cmpMacroFairness">—</div>
-            <div class="c-sub">districts</div>
-          </div>
-          <div>
-            <div class="insp-tiny">Meso</div>
-            <div class="c-num" id="cmpMesoFairness">—</div>
-            <div class="c-sub" id="cmpMesoCells">—</div>
-          </div>
-          <div>
-            <div class="insp-tiny">Micro</div>
-            <div class="c-num" id="cmpMicroFairness">—</div>
-            <div class="c-sub" id="cmpMicroBldgs">—</div>
-          </div>
-        </div>
-        <p class="ramp-help">Aggregation hides disparities — the same city can score "fair" at district level but unfair at building level. Macro/Micro values fill in once the corresponding views are loaded.</p>
-        <h3 class="section-title">Model</h3>
-        <p class="ramp-help">Currently using IF-City gravity model with Euclidean distances (see CLAUDE.md "OSRM and routing").</p>
+      <!-- Robustness tab: Reason Grid (views/reasonGrid.js; backend api/robustness) -->
+      <div class="insp-pane" data-tab="robustness" data-active="false">
+        <div id="reasonGridPane"></div>
+        <div id="actAssumeEntry"></div>
       </div>
     </div>
   </aside>
@@ -1766,6 +1750,8 @@
   <script src="assets/js/views/drSpinner.js"></script>
   <script src="assets/js/views/drView.js"></script>
   <script src="assets/js/views/inspector.js"></script>
+  <script src="assets/js/views/reasonGrid.js"></script>
+  <script src="assets/js/views/actAssume.js"></script>
   <script src="assets/js/views/serviceMixPanel.js"></script>
   <script src="assets/js/views/shell.js"></script>
 

@@ -1,0 +1,49 @@
+/* "Act or Assume?" (views/actAssume.js): entry in the Robustness tab + docked overlay (map stays live on the right). */
+#actAssumeEntry .aa-entry { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--insp-line-strong, #d9dee5); font-size: 12px; line-height: 1.45; }
+#aaOverlay {
+  --bg: #f6f7f9; --panel: #fff; --ink: #1b2430; --muted: #5d6b7c; --line: #d9dee5; --acted: #f97316;
+  position: fixed; top: var(--topbar-h, 52px); bottom: 0; left: var(--rail-w, 56px); width: min(62vw, 1180px);
+  z-index: 1610; overflow: auto; box-shadow: 4px 0 18px rgba(0, 0, 0, .12); border-right: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body[data-theme="dark"] #aaOverlay { --bg: #0e1319; --panel: #161d26; --ink: #e6ebf1; --muted: #93a1b3; --line: #2a3542; }
+#aaOverlay[hidden] { display: none; }
+#aaOverlay * { box-sizing: border-box; }
+#aaOverlay .aa-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line);
+  background: var(--panel); position: sticky; top: 0; z-index: 2; }
+#aaOverlay .aa-head h1 { font-size: 17px; margin: 0; font-weight: 650; }
+#aaOverlay .aa-claim { flex: 1 1 380px; font-size: 12.5px; }
+#aaOverlay .aa-frames { display: flex; gap: 6px; align-items: center; }
+#aaOverlay .aa-x { margin-left: auto; font-size: 22px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#aaOverlay .aa-body { padding: 10px 16px 30px; }
+#aaOverlay .aa-row { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+#aaOverlay .aa-col-main { flex: 1 1 560px; min-width: 0; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+#aaOverlay .aa-col-side { flex: 0 1 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+#aaOverlay h3 { font-size: 13px; margin: 0 0 6px; font-weight: 650; }
+#aaOverlay h4 { font-size: 12px; margin: 10px 0 4px; font-weight: 600; }
+#aaOverlay .aa-buy { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--acted); background: rgba(249, 115, 22, .08); }
+#aaOverlay .aa-ul { margin: 2px 0 6px 16px; padding: 0; }
+#aaOverlay svg text { fill: var(--ink); font-family: inherit; }
+#aaOverlay .aa-h { font-size: 10.5px; fill: var(--muted); font-weight: 600; }
+#aaOverlay .aa-oh { font-size: 9px; fill: var(--muted); }
+#aaOverlay .aa-gl { font-size: 9.5px; fill: var(--muted); }
+#aaOverlay .aa-k { font-size: 13px; font-weight: 700; }
+#aaOverlay .aa-tok { font-size: 16px; font-weight: 800; cursor: default; }
+#aaOverlay .aa-wall { font-size: 11.5px; font-style: italic; fill: var(--muted); }
+#aaOverlay .aa-ok { font-size: 11px; font-weight: 700; fill: #c2410c; }
+#aaOverlay .aa-rbg { fill: transparent; }
+#aaOverlay .aa-rung:hover .aa-rbg { fill: rgba(37, 99, 235, .05); }
+#aaOverlay .aa-rung.sel .aa-rbg { fill: rgba(37, 99, 235, .09); stroke: #2563eb; stroke-width: 1.2; }
+#aaOverlay .aa-nest { stroke: #94a3b8; stroke-width: 1.4; stroke-dasharray: 2 2; }
+#aaOverlay .aa-c.kept { fill: var(--panel); stroke: #94a3b8; stroke-width: 1; }
+#aaOverlay .aa-c.kept.refused { stroke: var(--acted); stroke-width: 2; }
+#aaOverlay .aa-c.core { fill: #334155; }
+#aaOverlay .aa-c.alt { fill: #94a3b8; }
+#aaOverlay .aa-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; margin-top: 6px; }
+#aaOverlay .aa-sw { display: inline-block; width: 12px; height: 12px; border: 1px solid #cbd5e1; margin-right: 4px; vertical-align: -2px; }
+#aaOverlay .aa-sw.asis { background: #cbd5e1; } #aaOverlay .aa-sw.acted { background: #f97316; } #aaOverlay .aa-sw.false { background: #fff; }
+#aaOverlay .aa-sw.assumed { background: repeating-linear-gradient(45deg, #f1f5f9 0 2px, #94a3b8 2px 3.5px); }
+#aaOverlay .aa-chip { display: inline-block; width: 16px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+#aaOverlay .aa-chip.core { background: #334155; } #aaOverlay .aa-chip.alt { background: #94a3b8; }
+.aa-tip { position: fixed; z-index: 3000; max-width: 300px; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.4;
+  background: #111827; color: #f9fafb; pointer-events: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }

@@ -1,0 +1,6 @@
+{
+ "_doc": "Planner frames for 'Act or Assume?' (N-1 claim). A_city and B_vgr were written BEFORE solving (17 Dec 2026, FAVE_novelty_notes/44_exact_frontier/frames_strand_17dec.json), proposed by a reviewer as plausible Göteborg frames; PLACEHOLDERS until real planners confirm them.",
+ "all": {"label": "Whole version space", "actions": ["add_vc", "add_retail", "protect"]},
+ "A_city": {"label": "City of Göteborg (walkers)", "mode": ["walk"], "target": [15, 20], "speed": [5.0, 4.0, 3.5], "poverty": ["areatype"], "closure": ["pharmacy"], "X": [2000, 5000], "actions": ["protect", "add_retail"]},
+ "B_vgr": {"label": "Västra Götalandsregionen (tram + walk)", "mode": ["walk+transit"], "target": [20, 25, 30], "speed": [5.0], "poverty": ["quartile", "third"], "closure": ["pharmacy"], "X": [5000, 10000], "actions": ["add_vc"]}
+}
