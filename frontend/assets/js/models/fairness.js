@@ -1238,7 +1238,15 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
   return sum;
 }
 
-function normalizeBenefitsToScores(benefits, mode, allowAbsolute = false) {
+// Fixed before/after colour scale (17 Dec 2026): the relative scale is re-derived from each run's own
+// p10..p95, so a what-if could look better or worse only because the ruler moved. The last run WITHOUT what-if
+// edits stores its ruler per city|mode|services|unit|tag; runs WITH edits reuse it (same colours = same access).
+const FAIR_NORM_REF = new Map();
+function fairWhatIfActive() {
+  return !!(typeof baseCityFC !== 'undefined' && baseCityFC?.features || []).some(f => {
+    const p = f.properties || {}; return p.__whatIf || p.__whatIfAdded || p.__whatIfMock; });
+}
+function normalizeBenefitsToScores(benefits, mode, allowAbsolute = false, ref = null) {
   // EXPERIMENTAL absolute color scale (removable — see lib/absoluteColorScale.js).
   // Only the overall building-color pass opts in (allowAbsolute=true); per-category
   // and DR/PC normalizations keep the relative logic. When the toggle is off, or
@@ -1276,8 +1284,12 @@ function normalizeBenefitsToScores(benefits, mode, allowAbsolute = false) {
   const p95 = q(0.95);
 
   const isBaseline = !mode || normalizeTravelMode(mode) === 'walking';
-  const floor = isBaseline ? p10 : 0;
-  const span = Math.max(1e-9, p95 - floor);
+  let floor = isBaseline ? p10 : 0;
+  let span = Math.max(1e-9, p95 - floor);
+  if (ref && ref.key) {
+    if (!ref.whatIf) FAIR_NORM_REF.set(ref.key, { floor, span });
+    else if (FAIR_NORM_REF.has(ref.key)) ({ floor, span } = FAIR_NORM_REF.get(ref.key));
+  }
 
   return benefits.map((v) => {
     if (!Number.isFinite(v) || v <= 0) return 0;
@@ -1912,7 +1924,9 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
   const isCounted = (i) => !fairCleanEquity
     || (ineqWeights && ineqWeights[i] > 0 && Number.isFinite(unitValue[i]));
   const maskUncounted = (arr) => fairCleanEquity ? arr.map((v, i) => (isCounted(i) ? v : NaN)) : arr;
-  const scores = normalizeBenefitsToScores(maskUncounted(benefits), fairnessTravelMode, true);
+  const normWhatIf = fairWhatIfActive();
+  const normKey = tag => `${lastCityName}|${normalizeTravelMode(fairnessTravelMode)}|${catList.join(',')}|${fairCleanEquity ? 'res' : 'bld'}|${tag}`;
+  const scores = normalizeBenefitsToScores(maskUncounted(benefits), fairnessTravelMode, true, { key: normKey('overall'), whatIf: normWhatIf });
   // Second pass: normalise each category's accessibility array to 0..1
   // using the same logic as the overall benefit. This is the fix for
   // fair_multi[cat].score sometimes exceeding 1 (or even 2 in car mode).
@@ -1921,7 +1935,7 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
     const raw = accessByCat[cat] || [];
     // normalizeBenefitsToScores ignores non-finite / non-positive values
     // and clamps to 0..1, so it is a safe drop-in for raw IF-City access.
-    normByCat[cat] = normalizeBenefitsToScores(maskUncounted(raw), fairnessTravelMode);
+    normByCat[cat] = normalizeBenefitsToScores(maskUncounted(raw), fairnessTravelMode, false, { key: normKey(cat), whatIf: normWhatIf });
   }
   // FIX: always normalize per-category access into .score (0..1). Previously gated
   // behind updateUI, so the headline setOverall compute left every per-category
