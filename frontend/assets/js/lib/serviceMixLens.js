@@ -93,10 +93,13 @@ async function smxEnsureCodes(onProgress) {
     // removals, plus what-if additions (__extra), deduped.
     const fetched = await Promise.all(SMX_CATS.map(cat => fetchPOIs(cat, baseCityFC)
       .then(fc => ({ cat, fc })).catch(() => ({ cat, fc: { features: [] } }))));
-    const catToPOI = {}, removalCats = new Set();
+    const catToPOI = {}, removalCats = new Set(), removedIdx = {};
     for (const { cat, fc } of fetched) {
       const f = (typeof filterFetchedPOIsForWhatIf === 'function') ? filterFetchedPOIsForWhatIf(fc?.features || []) : (fc?.features || []);
-      if (f.length < (fc?.features?.length || 0)) removalCats.add(cat);
+      if (f.length < (fc?.features?.length || 0)) {
+        removalCats.add(cat);
+        if (typeof routingRemovedSet === 'function') removedIdx[cat] = routingRemovedSet(fc.features, f);
+      }
       catToPOI[cat] = f.map(p => ({ c: p.geometry.coordinates, name: p.properties?.name || '', v: ifCityOpportunityWeightFromPOI(cat, p) }));
     }
     const whatIf = (typeof collectWhatIfPOIsByCat === 'function') ? collectWhatIfPOIsByCat(SMX_CATS) : {};
@@ -116,16 +119,17 @@ async function smxEnsureCodes(onProgress) {
       } else if (typeof ensureRoutingMatrices === 'function') {
         try {
           await ensureRoutingMatrices(undefined, mode, SMX_CATS);
-          const netCats = new Set(SMX_CATS.filter(c => routingHasCat(c) && !removalCats.has(c)
+          const netCats = new Set(SMX_CATS.filter(c => routingHasCat(c)
+            && (!removalCats.has(c) || (typeof routingHasIds === 'function' && routingHasIds(c)))
             && !(bPOIs[c] || []).some(it => !it.whatIf)));
           let extras = null, detour = null;
           for (const c of netCats) {
             const ex = (catToPOI[c] || []).filter(p => p.__extra);
-            if (!ex.length) continue;
-            (extras ||= {})[c] = ex;
+            if (!ex.length && !removedIdx[c]?.size) continue;
+            if (ex.length) (extras ||= {})[c] = ex;
             if (typeof routingDetourFactor === 'function') (detour ||= {})[c] = routingDetourFactor(c, catToPOI[c].filter(p => !p.__extra).map(p => p.c));
           }
-          netCtxBase = netCats.size ? { cats: netCats, extras, detour } : null;
+          netCtxBase = netCats.size ? { cats: netCats, extras, detour, removed: removedIdx } : null;
         } catch { netCtxBase = null; }
       }
       for (let k = 0; k < counted.length; k++) {

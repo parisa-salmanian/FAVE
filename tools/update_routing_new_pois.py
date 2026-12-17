@@ -59,7 +59,7 @@ def update(city: str, mode: str) -> None:
         for k in keys:
             m, v = old.get(k, ([], []))
             if k in upd:
-                fresh = [(round(mm), round(vv, 3)) for mm, _, vv in upd[k]]
+                fresh = [(round(t[0]), round(t[2], 3)) for t in upd[k]]
                 # idempotent re-runs: an earlier run may already have merged these same
                 # new-POI distances into the row -> drop one identical old entry per fresh one
                 oldl = [(mm, vv) for mm, vv in zip(m, v)]
@@ -73,6 +73,7 @@ def update(city: str, mode: str) -> None:
             if not m:
                 continue  # unreachable: frontend falls back to haversine (same as bake_routing)
             out_k.append(k); out_m.append(m); out_v.append(v)
+        d.pop("i", None)   # this merge does not track POI indices: drop them (runtime then treats removals the old way)
         d.update({"key": out_k, "m": out_m, "v": out_v, "updated_at": R._now(),
                   "update_note": "rows re-queried against POIs outside meta.bbox (tools/update_routing_new_pois.py)"})
         path.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")

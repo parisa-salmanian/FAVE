@@ -84,6 +84,9 @@ TABLE_TIMEOUT = (10, 120)
 # The shipped matrices carry the 15 nearest POIs per building (schema field
 # "n": 15) — the frontend routingMatrix.js consumes up to that many. Keep 15.
 TOP_K = 15
+# 17 Dec 2026: matrices also carry "i" = the index of each nearest POI in pois/<cat>.geojson, so a
+# what-if REMOVAL deletes that POI's entries and stays on network distances (no straight-line fallback).
+WRITE_K = 10
 
 
 def log(msg: str) -> None:
@@ -192,18 +195,18 @@ def load_pois(city_key: str, category: str) -> list[tuple[float, float, float]]:
     if not path.exists():
         return []
     fc = json.loads(path.read_text(encoding="utf-8"))
-    out: list[tuple[float, float, float]] = []
-    for feat in fc.get("features", []):
+    out: list[tuple[float, float, float, int]] = []
+    for fi, feat in enumerate(fc.get("features", [])):
         g = feat.get("geometry") or {}
         v = opportunity_weight(category, feat.get("properties") or {})
         if g.get("type") != "Point":
             c = centroid_lonlat(g)
             if c:
-                out.append((c[0], c[1], v))
+                out.append((c[0], c[1], v, fi))
             continue
         coord = g.get("coordinates")
         if isinstance(coord, list) and len(coord) >= 2:
-            out.append((float(coord[0]), float(coord[1]), v))
+            out.append((float(coord[0]), float(coord[1]), v, fi))
     return out
 
 
@@ -268,8 +271,9 @@ def nearest_k_by_road(
     if not pois:
         return best
 
-    poi_xy = [(lon, lat) for lon, lat, _ in pois]
-    poi_v = [v for _, _, v in pois]
+    poi_xy = [(p[0], p[1]) for p in pois]
+    poi_v = [p[2] for p in pois]
+    poi_fi = [p[3] for p in pois]     # feature index in pois/<cat>.geojson
 
     dest_chunk = min(DEST_CHUNK, max(1, COORDS_PER_REQUEST - 1))
     batch = max(1, COORDS_PER_REQUEST - dest_chunk)
@@ -288,7 +292,7 @@ def nearest_k_by_road(
                     s = drow[j] if j < len(drow) else None
                     if m is None or s is None:
                         continue
-                    cand.append((m, s, poi_v[d0 + j]))
+                    cand.append((m, s, poi_v[d0 + j], poi_fi[d0 + j]))
                 # keep only the k nearest by distance so memory stays bounded
                 cand.sort(key=lambda t: t[0])
                 best[b0 + i] = cand[:k]
@@ -325,7 +329,7 @@ def bake_city_mode(
             log(f"    [{mode}/{cat}] no POIs baked for this city; writing empty")
             out_path.write_text(json.dumps(
                 {"mode": mode, "cat": cat, "n": TOP_K, "baked_at": _now(),
-                 "key": [], "m": [], "v": []},
+                 "key": [], "m": [], "v": [], "i": []},
                 separators=(",", ":"),
             ), encoding="utf-8")
             counts[cat] = 0
@@ -333,17 +337,19 @@ def bake_city_mode(
 
         t0 = time.time()
         per_building = nearest_k_by_road(base_url, profile, coords, pois)
-        ok_key, ok_m, ok_v = [], [], []
+        ok_key, ok_m, ok_v, ok_i = [], [], [], []
         for k, neighbours in zip(keys, per_building):
             if not neighbours:
                 continue  # unreachable: frontend falls back to local haversine
             ok_key.append(k)
-            # metres (int) + opportunity weight; seconds omitted (model uses metres)
-            ok_m.append([round(m) for m, _, _ in neighbours])
-            ok_v.append([round(v, 3) for _, _, v in neighbours])
+            nb = neighbours[:WRITE_K]
+            # metres (int) + opportunity weight + POI index; seconds omitted (model uses metres)
+            ok_m.append([round(t[0]) for t in nb])
+            ok_v.append([round(t[2], 3) for t in nb])
+            ok_i.append([t[3] for t in nb])
         out_path.write_text(json.dumps(
-            {"mode": mode, "cat": cat, "n": TOP_K, "baked_at": _now(),
-             "key": ok_key, "m": ok_m, "v": ok_v},
+            {"mode": mode, "cat": cat, "n": WRITE_K, "baked_at": _now(),
+             "key": ok_key, "m": ok_m, "v": ok_v, "i": ok_i},
             separators=(",", ":"),
         ), encoding="utf-8")
         counts[cat] = len(ok_key)

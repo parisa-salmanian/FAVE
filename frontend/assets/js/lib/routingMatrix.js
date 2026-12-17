@@ -112,7 +112,7 @@ async function ensureRoutingMatrices(cityKey, mode, cats) {
   _routingLoadPromise = (async () => {
     const loaded = await Promise.all(missing.map(c => _fetchCat(city, mode, c).then(j => [c, j])));
     for (const [c, j] of loaded) {
-      ROUTING.cats[c] = j ? { m: j.m, v: j.v, key: j.key, idx: null } : null;
+      ROUTING.cats[c] = j ? { m: j.m, v: j.v, i: Array.isArray(j.i) && j.i.length ? j.i : null, key: j.key, idx: null } : null;
       if (j && j.key) {
         // Give this category the index matching ITS OWN key order — reused across
         // categories that share the same order (deduped by signature), a fresh one
@@ -193,7 +193,7 @@ function routingDistsForRow(cat, row) {
   if (row < 0 || !ROUTING) return null;
   const mat = ROUTING.cats[cat];
   if (!mat || !mat.m || row >= mat.m.length) return null;
-  return { dists: mat.m[row], vals: mat.v ? mat.v[row] : null };
+  return { dists: mat.m[row], vals: mat.v ? mat.v[row] : null, ids: mat.i ? mat.i[row] : null };
 }
 
 // PREFERRED accessor: resolve a point to the category's own row, then return its
@@ -206,5 +206,27 @@ function routingDistsForPoint(cat, lon, lat) {
   if (!mat || !mat.m) return null;
   const row = _rowInIndex(mat.idx || ROUTING.sharedIdx, lon, lat);
   if (row < 0 || row >= mat.m.length) return null;
-  return { dists: mat.m[row], vals: mat.v ? mat.v[row] : null };
+  return { dists: mat.m[row], vals: mat.v ? mat.v[row] : null, ids: mat.i ? mat.i[row] : null };
+}
+
+// What-if REMOVALS on the network model (17 Dec 2026). Matrices baked with POI ids ("i" = index of each
+// nearest POI in pois/<cat>.geojson) let a removal simply delete that POI's entries, so the category stays
+// on network distances instead of falling back to straight line (before/after = one model).
+function routingHasIds(cat) { return !!(ROUTING && ROUTING.cats[cat] && ROUTING.cats[cat].i); }
+// Indices (into the fetched feature array) of POIs a what-if filter removed.
+function routingRemovedSet(allFeatures, keptFeatures) {
+  const kept = new Set(keptFeatures || []), out = new Set();
+  (allFeatures || []).forEach((f, i) => { if (!kept.has(f)) out.add(i); });
+  return out;
+}
+// Drop removed POIs from a matrix row. Returns {dists, vals, exact}: exact = false when fewer than 3
+// entries survive out of a full row (the true 3rd-nearest may lie beyond the stored list).
+function routingWithoutRemoved(r, removed) {
+  if (!r || !removed || !removed.size || !r.ids) return r ? { ...r, exact: true } : r;
+  const d = [], v = [];
+  for (let k = 0; k < r.dists.length; k++) {
+    if (removed.has(r.ids[k])) continue;
+    d.push(r.dists[k]); v.push(r.vals ? r.vals[k] : 1);
+  }
+  return { dists: d, vals: v, ids: null, exact: d.length >= Math.min(3, r.dists.length) };
 }

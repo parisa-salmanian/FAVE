@@ -39,6 +39,8 @@ def trim_file(path: Path) -> tuple[int, int]:
         "m": [[round(x) for x in (row or [])[:KEEP_K]] for row in m],
         "v": [[round(x, 3) for x in (row or [])[:KEEP_K]] for row in v],
     }
+    if d.get("i"):   # POI indices (17 Dec 2026): keep them aligned with m/v
+        out["i"] = [list((row or [])[:KEEP_K]) for row in d["i"]]
     path.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     return before, path.stat().st_size
 
