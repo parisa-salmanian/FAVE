@@ -433,7 +433,7 @@ async function fetchPOIs(cat, fc) {
     const bakedKey = `baked:${cat}:${bakedCityKey}`;
     if (poiCache[bakedKey]) return poiCache[bakedKey];
     try {
-      const r = await fetch(`assets/data/cities/${bakedCityKey}/pois/${cat}.geojson`, { cache: 'force-cache' });
+      const r = await fetch(`assets/data/cities/${bakedCityKey}/pois/${cat}.geojson?v=${typeof ROUTING_DATA_VERSION !== 'undefined' ? ROUTING_DATA_VERSION : '1'}`, { cache: 'force-cache' });   // version: see routingMatrix.js
       if (r.ok) {
         const fcBaked = await r.json();
         const feats = fcBaked?.features || [];

@@ -29,9 +29,12 @@ function _rhav(aLon, aLat, bLon, bLat) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
+// Bump on every routing re-bake: fetches use force-cache, so without a new URL the browser keeps serving the
+// old matrices forever (17 Dec 2026: Växjö kept showing the broken all-0 m bake after the fix).
+const ROUTING_DATA_VERSION = '2026-12-17b';
 async function _fetchCat(city, mode, cat) {
   try {
-    const res = await fetch(`assets/data/cities/${city}/routing/${mode}/${cat}.json`, { cache: 'force-cache' });
+    const res = await fetch(`assets/data/cities/${city}/routing/${mode}/${cat}.json?v=${ROUTING_DATA_VERSION}`, { cache: 'force-cache' });
     if (!res.ok) return null;
     const j = await res.json();
     return (j && Array.isArray(j.m)) ? j : null;
