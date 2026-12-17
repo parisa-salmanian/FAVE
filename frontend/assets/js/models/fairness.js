@@ -1113,8 +1113,14 @@ function ifCityAccessibilityForBuilding(cB, poiArr, cat, mode = FAIRNESS_TRAVEL_
   // to the straight-line model (before/after would then be two different models).
   if (netCtx && netCtx.pt && netCtx.cats && netCtx.cats.has(cat)
       && typeof routingDistsForPoint === 'function') {
-    const r = routingDistsForPoint(cat, netCtx.pt[0], netCtx.pt[1]);
+    let r = routingDistsForPoint(cat, netCtx.pt[0], netCtx.pt[1]);
     const extras = netCtx.extras ? netCtx.extras[cat] : null;
+    // what-if removals: drop the removed POIs' entries (matrices carry POI ids); if too few survive,
+    // use the straight-line x detour fallback below (still the network footing)
+    const removedHere = netCtx.removed ? netCtx.removed[cat] : null;
+    if (r && removedHere && removedHere.size && typeof routingWithoutRemoved === 'function') {
+      r = routingWithoutRemoved(r, removedHere); if (!r.exact) r = null;
+    }
     if (r && r.dists && r.dists.length) {
       if (!extras || !extras.length) {
         let sum = 0;
@@ -1603,9 +1609,13 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
   // overlap filter). These must fall back to haversine like added-POI cats —
   // the baked routing matrices still contain the removed POI.
   const removalCats = new Set();
+  const removedIdx = {};   // cat -> Set of removed feature indices (network matrices with POI ids keep these cats on the network)
   for (const { cat, fc } of fetched) {
     const filtered = filterFetchedPOIsForWhatIf(fc?.features || []);
-    if (filtered.length < (fc?.features?.length || 0)) removalCats.add(cat);
+    if (filtered.length < (fc?.features?.length || 0)) {
+      removalCats.add(cat);
+      if (typeof routingRemovedSet === 'function') removedIdx[cat] = routingRemovedSet(fc.features, filtered);
+    }
     catToPOI[cat] = filtered.map(p => ({
       c: p.geometry.coordinates,
       name: p.properties?.name || '(unnamed)',
@@ -1705,7 +1715,8 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
       await ensureRoutingMatrices(undefined, normalizeTravelMode(fairnessTravelMode), catList);
       const whatIfCats = new Set();
       for (const cat of catList) {
-        if (removalCats.has(cat) ||
+        const idRemoval = removalCats.has(cat) && typeof routingHasIds === 'function' && routingHasIds(cat);
+        if ((removalCats.has(cat) && !idRemoval) ||
             (buildingPOIs[cat] || []).some(item => !item.whatIf)) whatIfCats.add(cat);
       }
       netCats = new Set(catList.filter(c => routingHasCat(c) && !whatIfCats.has(c)));
@@ -1715,7 +1726,7 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
         for (const cat of netCats) {
           const arr = catToPOI[cat] || [];
           const extras = arr.filter(p => p.__extra);
-          if (!extras.length && !hasMock) continue;
+          if (!extras.length && !hasMock && !removedIdx[cat]?.size) continue;
           if (extras.length) { if (!netExtras) netExtras = {}; netExtras[cat] = extras; }
           if (!netDetour) netDetour = {};
           netDetour[cat] = routingDetourFactor(cat, arr.filter(p => !p.__extra).map(p => p.c));
@@ -1769,7 +1780,7 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
       // Per-building routing context: carry the POINT (not a single shared row) so
       // each category resolves its own matrix row — categories can be baked in
       // different building orders (see routingDistsForPoint).
-      const netCtx = netCats ? { pt: cB, cats: netCats, extras: netExtras, detour: netDetour } : null;
+      const netCtx = netCats ? { pt: cB, cats: netCats, extras: netExtras, detour: netDetour, removed: removedIdx } : null;
 
       const fm = {};
       if (updateUI) delete props.fair;

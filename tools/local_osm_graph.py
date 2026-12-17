@@ -23,14 +23,34 @@ DEFAULT_PBF = Path(__file__).resolve().parent / "osrm" / "data" / "sweden-latest
 _COND = re.compile(r'\["([^"]+)"(?:(!?~)"([^"]*)")?\]')
 
 
+_FOOT_OK = {"yes", "designated", "permissive"}
+
+
 def _parse_filter(network_type: str):
     conds = []
-    for key, op, rx in _COND.findall(_overpass._get_osm_filter(network_type)):
+    filt = _overpass._get_osm_filter(network_type)
+    if network_type == "walk":
+        # Fix 16 Dec 2026: OSMnx's walk filter drops every highway=cycleway, but Swedish
+        # shared foot/cycle paths ("gång- och cykelväg") are tagged cycleway + foot=designated.
+        # Dropping them cut Stockholm's walk network in two at the water (only roads with
+        # foot=no crossed), so retain_all=False kept just the southern half. Cycleways are
+        # instead kept when foot is explicitly allowed (see _passes).
+        filt = filt.replace("|cycleway|", "|")
+    for key, op, rx in _COND.findall(filt):
         conds.append((key, op or "exists", re.compile(rx) if rx else None))
+    if network_type == "walk":
+        conds.append(("__cycleway_foot__", "cycleway_foot", None))
     return conds
 
 
 def _passes(tags: dict, conds) -> bool:
+    for key, op, _ in conds:
+        if op == "cycleway_foot" and tags.get("highway") == "cycleway" and tags.get("foot") not in _FOOT_OK:
+            return False
+    return _passes_base(tags, [c for c in conds if c[1] != "cycleway_foot"])
+
+
+def _passes_base(tags: dict, conds) -> bool:
     for key, op, rx in conds:
         v = tags.get(key)
         if op == "exists":
