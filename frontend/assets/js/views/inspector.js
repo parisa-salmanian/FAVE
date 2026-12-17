@@ -183,16 +183,18 @@
     return [];
   }
 
-  // Mean per-building fairness score across the city — the "Overall fairness"
-  // number. Shared by the City-overview row and the metric strip so the two can
-  // never disagree. It is a LEVEL, not an inequality measure: GE(2) and Gini are
-  // separate readouts (the overview row used to print GE(2) into both slots).
+  // F = "Mean access": mean per-building access score s_i in [0,1] over every
+  // non-accessory building (the same buildings GE(2)/Gini/CI use; accessory ones
+  // were counted here before 18 Dec 2026). Shared by the City-overview row and the
+  // metric strip so the two can never disagree. A LEVEL, not an inequality measure.
+  // In the Urban resident unit the strip shows "Beyond target"/"Within target" instead.
   function cityMeanFairScore(isFairActive) {
     if (!isFairActive) return null;
     const cityFeats = (typeof baseCityFC !== 'undefined' && Array.isArray(baseCityFC?.features))
       ? baseCityFC.features : [];
     let sum = 0, n = 0;
     for (const f of cityFeats) {
+      if (typeof isAccessoryBuilding === 'function' && isAccessoryBuilding(f?.properties)) continue;
       const s = f?.properties?.fair?.score;
       if (Number.isFinite(s)) { sum += s; n += 1; }
     }
@@ -201,10 +203,10 @@
 
   function renderCityOverview() {
     const isFairActive = (typeof fairActive !== 'undefined' && fairActive);
-    const catGe2 = (typeof currentCategoryGini !== 'undefined' && Number.isFinite(currentCategoryGini))
-      ? currentCategoryGini : null;
-    const catGiniTrue = (typeof currentCategoryGiniTrue !== 'undefined' && Number.isFinite(currentCategoryGiniTrue))
-      ? currentCategoryGiniTrue : null;
+    const catGe2 = (typeof currentGE2 !== 'undefined' && Number.isFinite(currentGE2))
+      ? currentGE2 : null;
+    const catGiniTrue = (typeof currentGini !== 'undefined' && Number.isFinite(currentGini))
+      ? currentGini : null;
     const ge2Val = (isFairActive && catGe2 != null) ? catGe2 : null;
     const giniVal = (isFairActive && catGiniTrue != null) ? catGiniTrue : null;
     const meanFair = cityMeanFairScore(isFairActive);
@@ -605,8 +607,8 @@
       if (el) el.textContent = text;
     };
     const isFairActive = (typeof fairActive !== 'undefined' && fairActive);
-    const catGini = (typeof currentCategoryGini !== 'undefined' && Number.isFinite(currentCategoryGini))
-      ? currentCategoryGini : null;
+    const catGini = (typeof currentGE2 !== 'undefined' && Number.isFinite(currentGE2))
+      ? currentGE2 : null;
     // Show "—" when no POIs are selected; only show a value when fairActive.
     const giniVal = (isFairActive && catGini != null) ? catGini : null;
     const cityFeats = (typeof baseCityFC !== 'undefined' && Array.isArray(baseCityFC?.features))
@@ -636,11 +638,11 @@
 
     setText('metricOverall', meanFair != null ? fmt(meanFair) : '—');
     setText('metricGini', giniVal != null ? fmt(giniVal) : '—');
-    const catGiniTrue = (typeof currentCategoryGiniTrue !== 'undefined' && Number.isFinite(currentCategoryGiniTrue))
-      ? currentCategoryGiniTrue : null;
+    const catGiniTrue = (typeof currentGini !== 'undefined' && Number.isFinite(currentGini))
+      ? currentGini : null;
     const giniTrueVal = (isFairActive && catGiniTrue != null) ? catGiniTrue : null;
     setText('metricGiniTrue', giniTrueVal != null ? fmt(giniTrueVal) : '—');
-    const ci = (isFairActive && typeof fairnessModel !== 'undefined' && fairnessModel === 'ifcity'
+    const ci = (isFairActive   // both models report a CI since 18 Dec 2026
       && typeof currentConcentrationIndex !== 'undefined' && Number.isFinite(currentConcentrationIndex))
       ? currentConcentrationIndex : null;
     if (typeof applyTravelTimeOverallMetric === 'function') applyTravelTimeOverallMetric();

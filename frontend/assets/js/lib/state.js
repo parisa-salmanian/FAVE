@@ -50,8 +50,24 @@ function syncInequalityUnitButtons() {
   document.querySelectorAll('.fave-topbar .segmented [data-ineq-unit]').forEach(b =>
     b.setAttribute('data-active', b.dataset.ineqUnit === fairInequalityUnit() ? 'true' : 'false'));
 }
+function syncFairnessModelButtons() {
+  document.querySelectorAll('.fave-topbar .segmented [data-model]').forEach(b => {
+    const isGravity = b.dataset.model !== 'distance';
+    b.setAttribute('data-active', (isGravity === (fairnessModel === 'ifcity')) ? 'true' : 'false');
+    if (!isGravity) b.setAttribute('data-tooltip', fairCleanEquity
+      ? 'Distance-based fairness. Applies to the Building unit: choosing it switches "Inequality counted per" to Building.'
+      : 'Distance-based fairness');
+  });
+}
 async function setInequalityUnit(unit, { recompute = true } = {}) {
   fairCleanEquity = unit === 'residents';
+  // The Urban resident unit judges travel time against the 15-minute target, which
+  // does not use the Gravity/Distance access model; it runs on the Gravity path
+  // (computeIfCityFairness). So that the toggle never shows a model that is not in
+  // use, switching to residents selects Gravity and marks Distance as Building-only.
+  if (fairCleanEquity && typeof fairnessModel !== 'undefined' && fairnessModel !== 'ifcity'
+      && typeof setFairnessModel === 'function') setFairnessModel('ifcity', { recompute: false });
+  syncFairnessModelButtons();
   currentConcentrationIndex = null;
   currentWithinTarget = null;
   syncInequalityUnitButtons();
@@ -88,8 +104,8 @@ let poiCache = {};               // per-category POI cache for current bbox
 let currentPOIsFC = null;        // current marker POIs (single or union for mix)
 let overallGini = null;
 let overallGiniTrue = null;       // true bounded Gini (0..1), shown beside GE(2)
-let currentCategoryGini = null;  // per-selection GE(2); updated on every compute/clear
-let currentCategoryGiniTrue = null;  // per-selection true Gini (0..1), beside GE(2)
+let currentGE2 = null;  // per-selection GE(2); updated on every compute/clear
+let currentGini = null;  // per-selection true Gini (0..1), beside GE(2)
 let fairnessTravelMode = FAIRNESS_TRAVEL_MODE_DEFAULT;
 let fairnessModel = FAIRNESS_MODEL_DEFAULT;
 let fairnessColorScheme = FAIRNESS_COLOR_SCHEME_DEFAULT;
@@ -784,10 +800,10 @@ async function applyCarriedPOISelection(mix) {
     if (list.length === 1) {
       const res = await computeFairnessFast(list[0].cat);
       if (giniOut) giniOut.textContent =
-        `${prettyPOIName(list[0].cat)} Gini: ${formatFairnessBadgeValue(res.gini)}`;
+        `${prettyPOIName(list[0].cat)} GE(2): ${formatFairnessBadgeValue(res.gini)}`;
     } else {
       const res = await computeFairnessWeighted(list);
-      if (giniOut) giniOut.textContent = `Mix Gini: ${formatFairnessBadgeValue(res.gini)}`;
+      if (giniOut) giniOut.textContent = `Mix GE(2): ${formatFairnessBadgeValue(res.gini)}`;
     }
   } catch (e) {
     console.error('sticky POI fairness recompute failed', e);
@@ -1735,11 +1751,11 @@ function wireUI() {
         const singleCat = mix[0].cat;
         const res = await computeFairnessFast(singleCat);
         fairStatus.textContent = '';
-        giniOut.textContent = `${prettyPOIName(singleCat)} Gini: ${formatFairnessBadgeValue(res.gini)}`;
+        giniOut.textContent = `${prettyPOIName(singleCat)} GE(2): ${formatFairnessBadgeValue(res.gini)}`;
       } else {
         const res = await computeFairnessWeighted(mix); // recomputes + recolors
         fairStatus.textContent = '';
-        giniOut.textContent = `Mix Gini: ${formatFairnessBadgeValue(res.gini)}`;
+        giniOut.textContent = `Mix GE(2): ${formatFairnessBadgeValue(res.gini)}`;
         showSidePanel('mix', res.gini, res.poiCount, window.getFairnessSummary?.());
       }
     } catch (e) {

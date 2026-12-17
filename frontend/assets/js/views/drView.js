@@ -2204,7 +2204,7 @@ function renderSelectionStats(idx) {
 const DR_FEATURE_CONFIG = [
   { key: 'heights',      label: 'Height (m)' },
   { key: 'years',        label: 'Built year' },
-  { key: 'overall',      label: 'Overall fairness (0–1)' },
+  { key: 'overall',      label: 'Mean access (0–1)' },
   { key: 'fairGrocery',  label: 'Grocery access' },
   { key: 'fairHospital', label: 'Hospital access' },
   { key: 'fairPrimary',  label: 'Primary school access' },
@@ -2660,7 +2660,7 @@ function renderFairnessHistogram(selectionIdx) {
     .attr('text-anchor', 'middle')
     .attr('font-size', 9)
     .attr('fill', '#aaa')
-    .text('Overall fairness (0–1)');
+    .text('Mean access (0–1)');
 
   if (selectedValues.length) {
     svg.append('text')
@@ -3997,7 +3997,7 @@ function renderHeightFairnessScatter(selectionIdx) {
     .attr('text-anchor', 'middle')
     .attr('font-size', 9)
     .attr('fill', '#aaa')
-    .text('Overall fairness (0–1)');
+    .text('Mean access (0–1)');
 
   // Hover tooltip (for selected points)
   const tooltip = root.append('div')

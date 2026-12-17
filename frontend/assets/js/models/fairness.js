@@ -308,8 +308,8 @@ function clearFairness(clearOverall = false) {
   fairRecolorTick++;
   currentPOIsFC = null;
   selectedPOIMix = [];
-  currentCategoryGini = null;
-  currentCategoryGiniTrue = null;
+  currentGE2 = null;
+  currentGini = null;
   poiCache = clearOverall ? {} : poiCache;
   if (clearOverall) overallGini = null;
 
@@ -692,6 +692,7 @@ function setFairnessModel(mode, { recompute = true } = {}) {
   const normalized = normalizeFairnessModel(mode);
   fairnessModel = normalized;
   if (fairnessModelSelect) fairnessModelSelect.value = normalized;
+  if (typeof syncFairnessModelButtons === 'function') syncFairnessModelButtons();
   if (recompute) recomputeFairnessAfterWhatIf();
 }
 
@@ -1019,27 +1020,45 @@ function concentrationIndex(values, weights, income) {
   return 2 * (cov / W) / mx;
 }
 
+// Per-building DeSO income (NaN where unknown), aligned with baseCityFC.features.
+// Same source as computeIfCityFairness (epiBuildingDesoMap + EPI_DEMO).
+function buildingIncomeArray() {
+  const feats = baseCityFC?.features || [];
+  const out = new Float64Array(feats.length).fill(NaN);
+  const dmap = (typeof epiBuildingDesoMap !== 'undefined' && epiBuildingDesoMap && epiBuildingDesoMap.size) ? epiBuildingDesoMap : null;
+  if (!dmap || typeof EPI_DEMO === 'undefined' || !EPI_DEMO?.features?.length) return out;
+  const inc = new Map();
+  for (const df of EPI_DEMO.features) { const p = df.properties || {}; if (p.deso && Number.isFinite(p.income)) inc.set(p.deso, p.income); }
+  for (let i = 0; i < feats.length; i++) { const v = inc.get(dmap.get(i)); if (Number.isFinite(v)) out[i] = v; }
+  return out;
+}
+
 // Refresh the inequality readouts (metric strip + inspector City overview) from
-// the per-building scores currently on the features. The ifcity/Gravity path
-// sets currentCategoryGini/…True itself from its raw benefits; the legacy
-// Distance paths below never did, so both numbers stayed frozen on whatever the
-// last Gravity compute left behind. Accessory structures are excluded for the
-// same reason as in computeIfCityFairness: a garage shares its house's location
-// and would double-weight that spot.
+// the per-building ACCESS scores currently on the features (Distance model,
+// Building unit). Since 18 Dec 2026 the Distance model reports the same three
+// measures as the Gravity model, on the same orientation (access, higher =
+// better) and the same unit (every non-accessory building once): GE(2), Gini
+// and CI. Before, its side panel showed a Gini of LACK (1 - score) while the
+// strip showed one of access, and it had no CI, so model and measure effects
+// could not be separated (TVCG R2, "full 2x2"). Accessory structures are
+// excluded: a garage shares its house's location and would double-weight it.
 function refreshCurrentInequalityFromFeatureScores() {
   const feats = baseCityFC?.features || [];
-  const vals = [];
-  for (const f of feats) {
-    const p = f.properties;
+  const vals = [], scoresAll = new Float64Array(feats.length).fill(NaN), bw = new Float64Array(feats.length);
+  for (let i = 0; i < feats.length; i++) {
+    const p = feats[i].properties;
     if (!p || !Number.isFinite(p.fair?.score)) continue;
     if (typeof isAccessoryBuilding === 'function' && isAccessoryBuilding(p)) continue;
-    vals.push(p.fair.score);
+    vals.push(p.fair.score); scoresAll[i] = p.fair.score; bw[i] = 1;
   }
   const ge2 = vals.length ? generalizedEntropy(vals, IF_CITY_ALPHA) : NaN;
   const gTrue = (vals.length && typeof gini === 'function') ? gini(vals) : NaN;
-  currentCategoryGini = Number.isFinite(ge2) ? ge2 : null;
-  currentCategoryGiniTrue = Number.isFinite(gTrue) ? gTrue : null;
+  const ci = vals.length ? concentrationIndex(scoresAll, bw, buildingIncomeArray()) : NaN;
+  currentGE2 = Number.isFinite(ge2) ? ge2 : null;
+  currentGini = Number.isFinite(gTrue) ? gTrue : null;
+  currentConcentrationIndex = Number.isFinite(ci) ? ci : null;
   window.faveInspector?.refresh?.();
+  return { ge2, gini: gTrue, ci };
 }
 
 function ifCityKappa(cat) {
@@ -2059,8 +2078,8 @@ async function computeIfCityFairness(catList, weightsByCat = {}, { setOverall = 
   }
   // Update per-selection Gini for the inspector strip, then refresh it.
   if (updateUI) {
-    currentCategoryGini = Number.isFinite(giniCoeff) ? giniCoeff : null;
-    currentCategoryGiniTrue = Number.isFinite(giniTrue) ? giniTrue : null;
+    currentGE2 = Number.isFinite(giniCoeff) ? giniCoeff : null;
+    currentGini = Number.isFinite(giniTrue) ? giniTrue : null;
     currentConcentrationIndex = Number.isFinite(concIndex) ? concIndex : null;
     currentWithinTarget = Number.isFinite(withinTarget) ? withinTarget : null;
     currentMissedMean = Number.isFinite(missedMean) ? missedMean : null;
@@ -2078,9 +2097,9 @@ async function computeFairnessFast(cat) {
   if (fairnessModel === 'ifcity') {
     const res = await computeIfCityFairness([cat], { [cat]: 1 });
     const displayGini = Number.isFinite(res.giniCoeff) ? res.giniCoeff : res.inequality;
-    currentCategoryGini = displayGini;
+    currentGE2 = displayGini;
     try {
-      if (giniOut) giniOut.textContent = `${prettyPOIName(cat)} Gini: ${formatFairnessBadgeValue(res.inequality)}`;
+      if (giniOut) giniOut.textContent = `${prettyPOIName(cat)} GE(2): ${formatFairnessBadgeValue(res.inequality)}`;
       if (fairStatus) { fairStatus.textContent = ''; fairStatus.classList.remove('text-danger'); }
     } catch {}
     window.faveInspector?.refresh?.();
@@ -2145,7 +2164,7 @@ async function computeFairnessFast(cat) {
     scoresLack.push(1 - score);
   }
 
-  const G = gini(scoresLack);
+  const G = refreshCurrentInequalityFromFeatureScores().ge2;   // GE(2) of ACCESS, as the Gravity model reports (was a Gini of lack)
 
   fairActive = true;
   districtScoresSuppressed = false;
@@ -2155,7 +2174,7 @@ async function computeFairnessFast(cat) {
   updateLayers();
 
   try {
-    if (giniOut) giniOut.textContent = `${prettyPOIName(cat)} Gini: ${formatFairnessBadgeValue(G)}`;
+    if (giniOut) giniOut.textContent = `${prettyPOIName(cat)} GE(2): ${formatFairnessBadgeValue(G)}`;
     if (fairStatus) { fairStatus.textContent = ''; fairStatus.classList.remove('text-danger'); }
   } catch {}
 
@@ -2184,9 +2203,9 @@ async function computeFairnessWeighted(mix) {
     }, {});
     const res = await computeIfCityFairness(mix.map(m => m.cat), weightsByCat);
     const displayGini = Number.isFinite(res.giniCoeff) ? res.giniCoeff : res.inequality;
-    currentCategoryGini = displayGini;
+    currentGE2 = displayGini;
     try {
-      if (giniOut) giniOut.textContent = `Mix Gini: ${formatFairnessBadgeValue(res.inequality)}`;
+      if (giniOut) giniOut.textContent = `Mix GE(2): ${formatFairnessBadgeValue(res.inequality)}`;
       if (fairStatus) { fairStatus.textContent = ''; fairStatus.classList.remove('text-danger'); }
     } catch {}
     return { gini: displayGini, poiCount: res.poiCount };
@@ -2228,9 +2247,6 @@ async function computeFairnessWeighted(mix) {
     catToPOI[cat].push(...items);
   });
 
-  //I changed HERE//
-
-  // const weightSum = mix.reduce((s, {weight}) => s + Math.max(0, weight), 0);
   const scoresLack = [];
 
   const maxPois = Math.max(0, ...mix.map(({ cat }) => catToPOI[cat]?.length || 0));
@@ -2266,9 +2282,14 @@ async function computeFairnessWeighted(mix) {
       .filter(e => Number.isFinite(e.s) && e.w > 0);
 
     if (entries.length) {
-      const best = Math.max(...entries.map(entry => entry.s));
-      props.fair = { cat: 'mix', score: best };
-      scoresLack.push(1 - best);
+      // Weighted mean over the selected services (the paper's U_i = sum_c w_c s_i^c,
+      // normalised by sum_c w_c). Fixed 18 Dec 2026: it was the MAX over services,
+      // so one nearby service scored a home as fully served and the weights were ignored
+      // (Vaxjo, walk, all 10 services: mean access 0.948, GE(2) 0.018).
+      const wSum = entries.reduce((a, e) => a + e.w, 0);
+      const mixScore = entries.reduce((a, e) => a + e.w * e.s, 0) / wSum;
+      props.fair = { cat: 'mix', score: mixScore };
+      scoresLack.push(1 - mixScore);
     } else {
       delete props.fair;
     }
@@ -2276,7 +2297,7 @@ async function computeFairnessWeighted(mix) {
     props.fair_multi = fm;
   }
 
-  const G = gini(scoresLack);
+  const G = refreshCurrentInequalityFromFeatureScores().ge2;   // GE(2) of ACCESS, as the Gravity model reports (was a Gini of lack)
 
   fairActive = true;
   districtScoresSuppressed = false;
@@ -2397,12 +2418,15 @@ async function computeOverallFairness(catList) {
     }
   }
 
-  const lack = baseCityFC.features
+  // Same orientation and unit as the Gravity model: GE(2) and Gini of ACCESS over
+  // non-accessory buildings (was a Gini of lack over all buildings).
+  const access = baseCityFC.features
+    .filter(f => !(typeof isAccessoryBuilding === 'function' && isAccessoryBuilding(f.properties)))
     .map(f => f.properties?.fair_overall?.score)
-    .filter(Number.isFinite)
-    .map(s => 1 - s);
-  const overall = gini(lack);
-  overallGini = overall;
+    .filter(Number.isFinite);
+  const overall = access.length ? generalizedEntropy(access, IF_CITY_ALPHA) : NaN;
+  overallGini = Number.isFinite(overall) ? overall : null;
+  overallGiniTrue = access.length ? gini(access) : null;
   districtScoresSuppressed = false;
   if (overallGiniOut) overallGiniOut.textContent = formatFairnessBadgeValue(overall);
 

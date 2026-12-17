@@ -476,14 +476,15 @@ async function recomputeFairnessSingleFromPOIs(cat, poiByCat) {
     scoresLack.push(1 - score);
   }
 
-  const G = gini(scoresLack);
+  // GE(2) of access, same as the strip and the Gravity model (was a Gini of lack, 18 Dec 2026)
+  const G = refreshCurrentInequalityFromFeatureScores().ge2;
   fairActive = true;
   fairCategory = cat;
   window.activePOICats = new Set([cat]);
   fairRecolorTick++;
   updateLayers();
 
-  if (giniOut) giniOut.textContent = `${prettyPOIName(cat)} Gini: ${formatFairnessBadgeValue(G)}`;
+  if (giniOut) giniOut.textContent = `${prettyPOIName(cat)} GE(2): ${formatFairnessBadgeValue(G)}`;
   const summary = summarizeFairnessCurrent();
   showSidePanel(cat, G, arr.length, summary);
   window.getFairnessSummary = () => summary;
@@ -532,9 +533,14 @@ async function recomputeFairnessMixFromPOIs(mix, poiByCat) {
       .filter(e => Number.isFinite(e.s) && e.w > 0);
 
     if (entries.length) {
-      const best = Math.max(...entries.map(entry => entry.s));
-      props.fair = { cat: 'mix', score: best };
-      scoresLack.push(1 - best);
+      // Weighted mean over the selected services (the paper's U_i = sum_c w_c s_i^c,
+      // normalised by sum_c w_c). Fixed 18 Dec 2026: it was the MAX over services,
+      // so one nearby service scored a home as fully served and the weights were ignored
+      // (Vaxjo, walk, all 10 services: mean access 0.948, GE(2) 0.018).
+      const wSum = entries.reduce((a, e) => a + e.w, 0);
+      const mixScore = entries.reduce((a, e) => a + e.w * e.s, 0) / wSum;
+      props.fair = { cat: 'mix', score: mixScore };
+      scoresLack.push(1 - mixScore);
     } else {
       delete props.fair;
     }
@@ -542,14 +548,15 @@ async function recomputeFairnessMixFromPOIs(mix, poiByCat) {
     props.fair_multi = fm;
   }
 
-  const G = gini(scoresLack);
+  // GE(2) of access, same as the strip and the Gravity model (was a Gini of lack, 18 Dec 2026)
+  const G = refreshCurrentInequalityFromFeatureScores().ge2;
   fairActive = true;
   fairCategory = 'mix';
   window.activePOICats = new Set(mix.map(m => m.cat));
   fairRecolorTick++;
   updateLayers();
 
-  if (giniOut) giniOut.textContent = `Mix Gini: ${formatFairnessBadgeValue(G)}`;
+  if (giniOut) giniOut.textContent = `Mix GE(2): ${formatFairnessBadgeValue(G)}`;
   const summary = summarizeFairnessCurrent();
   showSidePanel('mix', G, currentPOIsFC?.features?.length || 0, summary);
   window.getFairnessSummary = () => summary;
@@ -581,12 +588,12 @@ async function recomputeFairnessAfterWhatIf() {
         const ifCityRes = await computeIfCityFairness(cats, weightsByCat);
         result.categoryGini = Number.isFinite(ifCityRes?.giniCoeff) ? ifCityRes.giniCoeff
           : Number.isFinite(ifCityRes?.inequality) ? ifCityRes.inequality : null;
-        currentCategoryGini = result.categoryGini;
+        currentGE2 = result.categoryGini;
         if (giniOut && Number.isFinite(result.categoryGini)) {
           const label = fairCategory === 'mix'
             ? 'Mix'
             : prettyPOIName(fairCategory);
-          giniOut.textContent = `${label} GE(α=2): ${formatFairnessBadgeValue(result.categoryGini)}`;
+          giniOut.textContent = `${label} GE(2): ${formatFairnessBadgeValue(result.categoryGini)}`;
         }
       } else if (fairCategory === 'mix' && selectedPOIMix.length) {
         const res = await computeFairnessWeighted(selectedPOIMix);
@@ -606,7 +613,7 @@ async function recomputeFairnessAfterWhatIf() {
       const label = fairCategory === 'mix'
         ? 'Mix'
         : prettyPOIName(fairCategory);
-      const prefix = fairnessModel === 'ifcity' ? 'GE(α=2)' : 'Gini';
+      const prefix = 'GE(2)';   // both models report GE(2) here since 18 Dec 2026
       giniOut.textContent = `${label} ${prefix}: ${formatFairnessBadgeValue(result.categoryGini)}`;
     }
     window.faveInspector?.refresh?.();

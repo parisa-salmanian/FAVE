@@ -287,6 +287,24 @@ areas read as more unfair (closer to how planners assess equity):
   buildings get `fair.uncounted`, draw `FAIR_UNCOUNTED_COLOR` (near background)
   and lie flat. Legend (vertical list in words, tab renamed "Access", scale row hidden, "Not counted" entry), headline box, slider modes live in views/travelTimeLegend.js; inspector shows minutes vs target per service (renderTargetBars). Weighted Gini/GE/CI helpers
   match the Python port in ~/Projects/FAVE_novelty_notes/scripts to 6 decimals.
+## Models x measures (the "2x2", 18 Dec 2026)
+
+- Building unit: BOTH access models report the same three measures on the same orientation (access, higher =
+  better) over every non-accessory building once: GE(2), Gini and CI (by DeSO income). Distance model: access =
+  threshold score s_i (scoreFromTimeSeconds, t_ideal/t_max per category); Gravity: normalised benefit. Before,
+  the Distance side panel showed a Gini of LACK (1 - s) and no CI, so model and measure effects were confounded
+  (TVCG R2). `refreshCurrentInequalityFromFeatureScores` does the Distance side; `computeIfCityFairness` Gravity.
+- Urban resident unit = travel time vs the 15-min target; it does not use the access model and always runs on the
+  Gravity path. Choosing Distance switches the unit to Building (`syncFairnessModelButtons`, shell.js handler).
+- Distance model, several services: building score = WEIGHTED MEAN of the per-service scores (sum w_c s_c / sum w_c,
+  POI weight sliders). Until 18 Dec 2026 it was the MAX over services (weights ignored; one nearby service = fully
+  served; Vaxjo walk, all 10: mean access 0.948 -> 0.511, GE(2) 0.018 -> 0.089). Both copies fixed
+  (fairness.js computeFairnessWeighted, popupView.js recomputeFairnessMixFromPOIs). Known limitation: the Distance
+  model picks the nearest POI by straight line, then routes to it (Gravity uses the baked network distances).
+- F = "Mean access" (strip, inspector, DR, district popup): mean s_i over non-accessory buildings (accessory
+  buildings were counted before 18 Dec). A level, not inequality. Renamed state vars: `currentGE2` (was the
+  misnamed currentCategoryGini) and `currentGini` (was currentCategoryGiniTrue).
+
 ## Services view (every service x travel mode at once; branch feature/service-mix-lens)
 
 Legend tab **Services** (`mapColorVar === 'servicemix'`), a lens like Supply/Priority.

@@ -38,7 +38,7 @@ function formatDistrictFairnessRows(props = {}) {
     rows.push(`<tr><th>Selected POI (${escapeHTML(prettyPOIName(focusedCat))})</th><td>${focusedScore.toFixed(2)}</td></tr>`);
   }
   const overall = Number.isFinite(props.__fairOverall) ? props.__fairOverall : null;
-  rows.push(`<tr><th>Overall fairness</th><td>${overall != null ? overall.toFixed(2) : '—'}</td></tr>`);
+  rows.push(`<tr><th>Mean access (F)</th><td>${overall != null ? overall.toFixed(2) : '—'}</td></tr>`);
   rows.push(`<tr><th colspan="2" style="padding-top:6px; font-weight:700;">Fairness by category</th></tr>`);
   const byCat = props.__fairByCat || {};
   const catList = Array.isArray(ALL_CATEGORIES) ? ALL_CATEGORIES : [];

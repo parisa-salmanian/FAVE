@@ -1375,6 +1375,9 @@
         document.querySelectorAll('.fave-topbar .segmented [data-model]').forEach(x => x.setAttribute('data-active', 'false'));
         b.setAttribute('data-active', 'true');
         const mode = b.dataset.model === 'distance' ? 'default' : 'ifcity';
+        // Distance applies to the Building unit only (Urban resident = time vs target).
+        if (mode === 'default' && typeof fairCleanEquity !== 'undefined' && fairCleanEquity
+            && typeof setInequalityUnit === 'function') setInequalityUnit('buildings', { recompute: false });
         if (typeof setFairnessModel === 'function') {
           // recompute:true → recomputeFairnessAfterWhatIf runs the category
           // computation (when fairActive) and always calls autoComputeOverall.
