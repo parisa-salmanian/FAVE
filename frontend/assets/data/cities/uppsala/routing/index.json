@@ -1,11 +1,11 @@
 {
   "city": "uppsala",
-  "baked_at": "2026-07-19T23:40:31.642000+00:00",
+  "baked_at": "2026-12-16T23:45:06.360322+00:00",
   "key_format": "lon,lat",
   "key_decimals": 6,
   "building_count": 60384,
   "modes": {
-    "cycling": {
+    "driving": {
       "grocery": 60384,
       "hospital": 60384,
       "pharmacy": 60384,
@@ -17,7 +17,7 @@
       "school_primary": 60384,
       "school_high": 60384
     },
-    "driving": {
+    "cycling": {
       "grocery": 60384,
       "hospital": 60384,
       "pharmacy": 60384,
@@ -41,6 +41,5 @@
       "school_primary": 60384,
       "school_high": 60384
     }
-  },
-  "updated_at": "2026-11-24T14:59:43.044420+00:00"
+  }
 }

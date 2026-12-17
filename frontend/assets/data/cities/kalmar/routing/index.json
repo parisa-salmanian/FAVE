@@ -1,11 +1,11 @@
 {
   "city": "kalmar",
-  "baked_at": "2026-07-19T21:56:02.846327+00:00",
+  "baked_at": "2026-12-16T23:03:56.502213+00:00",
   "key_format": "lon,lat",
   "key_decimals": 6,
   "building_count": 59411,
   "modes": {
-    "cycling": {
+    "driving": {
       "grocery": 59411,
       "hospital": 59411,
       "pharmacy": 59411,
@@ -17,7 +17,7 @@
       "school_primary": 59411,
       "school_high": 59411
     },
-    "driving": {
+    "cycling": {
       "grocery": 59411,
       "hospital": 59411,
       "pharmacy": 59411,
@@ -39,8 +39,7 @@
       "university": 41109,
       "kindergarten": 59411,
       "school_primary": 59411,
-      "school_high": 59411
+      "school_high": 41109
     }
-  },
-  "updated_at": "2026-11-24T15:26:58.939554+00:00"
+  }
 }

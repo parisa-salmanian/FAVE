@@ -1,11 +1,11 @@
 {
   "city": "stockholm",
-  "baked_at": "2026-07-20T06:27:28.671946+00:00",
+  "baked_at": "2026-12-17T09:43:41.871361+00:00",
   "key_format": "lon,lat",
   "key_decimals": 6,
   "building_count": 198047,
   "modes": {
-    "cycling": {
+    "driving": {
       "grocery": 198047,
       "hospital": 198047,
       "pharmacy": 198047,
@@ -17,7 +17,7 @@
       "school_primary": 198047,
       "school_high": 198047
     },
-    "driving": {
+    "cycling": {
       "grocery": 198047,
       "hospital": 198047,
       "pharmacy": 198047,
@@ -41,6 +41,5 @@
       "school_primary": 198047,
       "school_high": 198047
     }
-  },
-  "updated_at": "2026-11-24T16:30:01.399016+00:00"
+  }
 }

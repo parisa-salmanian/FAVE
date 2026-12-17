@@ -1,11 +1,11 @@
 {
   "city": "vaxjo",
-  "baked_at": "2026-07-19T21:04:50.988002+00:00",
+  "baked_at": "2026-12-16T23:09:51.054168+00:00",
   "key_format": "lon,lat",
   "key_decimals": 6,
   "building_count": 50303,
   "modes": {
-    "cycling": {
+    "driving": {
       "grocery": 50303,
       "hospital": 50303,
       "pharmacy": 50303,
@@ -17,7 +17,7 @@
       "school_primary": 50303,
       "school_high": 50303
     },
-    "driving": {
+    "cycling": {
       "grocery": 50303,
       "hospital": 50303,
       "pharmacy": 50303,
