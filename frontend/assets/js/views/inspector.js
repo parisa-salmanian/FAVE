@@ -1,4 +1,4 @@
-// Right-side inspector panel (Fairness / Stats / Compare tabs).
+// Right-side inspector panel (Fairness / Stats / Robustness tabs).
 // Adapted from the Claude Design handoff. Reads existing FAVE state
 // (mezoHexData, overallGini, currentPOIsFC, selectedPOIMix, ALL_CATEGORIES,
 // LOCAL_CITY_NAMES, lastCityName) — no new state of its own except the
@@ -599,54 +599,6 @@
     }
   }
 
-  function renderCompareTab() {
-    const setText = (id, text) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = text;
-    };
-
-    const overall = (typeof overallGini === 'number' && Number.isFinite(overallGini)) ? overallGini : null;
-
-    // ----- Macro (district mean fairness + count) -----
-    const districtFeats = (typeof districtFC !== 'undefined' && Array.isArray(districtFC?.features))
-      ? districtFC.features : [];
-    const districtScores = districtFeats
-      .map(f => Number.isFinite(f?.properties?.__score) ? f.properties.__score
-              : Number.isFinite(f?.properties?.__fairOverall) ? f.properties.__fairOverall
-              : null)
-      .filter(v => Number.isFinite(v));
-    const macroMean = districtScores.length
-      ? districtScores.reduce((a, b) => a + b, 0) / districtScores.length
-      : null;
-    setText('cmpMacroFairness', macroMean != null ? fmt(macroMean) : '—');
-    const macroCountEl = document.querySelector('.compare-grid > div:nth-child(1) .c-sub');
-    if (macroCountEl) {
-      macroCountEl.textContent = districtFeats.length
-        ? `${districtFeats.length} districts`
-        : 'districts';
-    }
-
-    // ----- Meso (overall Gini + cell count) -----
-    setText('cmpMesoFairness', overall != null ? fmt(overall) : '—');
-    const cellCount = (typeof mezoHexData !== 'undefined' && mezoHexData?.length) || 0;
-    setText('cmpMesoCells', cellCount ? `${cellCount} cells` : '—');
-
-    // ----- Micro (per-building mean fairness + count) -----
-    const cityFeats = (typeof baseCityFC !== 'undefined' && Array.isArray(baseCityFC?.features))
-      ? baseCityFC.features : [];
-    const microScores = cityFeats
-      .map(f => Number.isFinite(f?.properties?.fair?.score) ? f.properties.fair.score
-              : Number.isFinite(f?.properties?.fair_overall?.score) ? f.properties.fair_overall.score
-              : null)
-      .filter(v => Number.isFinite(v));
-    const microMean = microScores.length
-      ? microScores.reduce((a, b) => a + b, 0) / microScores.length
-      : null;
-    setText('cmpMicroFairness', microMean != null ? fmt(microMean) : '—');
-    const bldgCount = cityFeats.length;
-    setText('cmpMicroBldgs', bldgCount ? `${bldgCount.toLocaleString()} bld` : '—');
-  }
-
   function renderMetricStrip() {
     const setText = (id, text) => {
       const el = document.getElementById(id);
@@ -702,8 +654,9 @@
     renderCityOverview();
     renderSelection();
     renderStatsTab();
-    renderCompareTab();
     renderMetricStrip();
+    // Robustness tab (Reason Grid) re-renders itself; it moves FAVE's ringed cell.
+    if (window.faveReasonGrid) window.faveReasonGrid.onTab();
   }
 
   // Re-fetch the 2SFCA companion for the CURRENT selection using the travel mode
@@ -815,6 +768,8 @@
       open();
       renderSelection();
       _attachAccess2sfca(buildingFeat);
+      // The Reason Grid's district verdicts follow the clicked building's DeSO.
+      if (window.faveReasonGrid && props.__synthDeso) window.faveReasonGrid.setDeso(props.__synthDeso);
     },
 
     clearSelection() { selected = null; renderSelection(); },

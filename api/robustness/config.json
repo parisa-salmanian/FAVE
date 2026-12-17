@@ -1,0 +1,86 @@
+{
+  "_doc": "Reason Grid / verdict multiverse configuration. Everything that may change before the paper freeze lives here: decisions, options, verdict rules, beliefs and planner frames. Change it and restart the backend; nothing is hard-coded in the Python. Constants mirror frontend/assets/js/lib/config.js.",
+
+  "cities": ["vaxjo", "malmo", "goteborg", "stockholm", "kalmar", "norrkoping", "uppsala"],
+  "categories": ["grocery", "pharmacy", "healthcare_center", "school_primary", "kindergarten",
+                 "dentistry", "school_high", "hospital", "veterinary", "university"],
+  "kappa":    {"grocery": 1.2, "hospital": 0.6, "pharmacy": 1.0, "dentistry": 1.0, "healthcare_center": 0.8,
+               "veterinary": 0.8, "university": 0.5, "kindergarten": 1.1, "school_primary": 0.9, "school_high": 0.7},
+  "priority": {"grocery": 1.0, "hospital": 1.4, "pharmacy": 1.2, "dentistry": 1.1, "healthcare_center": 1.2,
+               "veterinary": 0.9, "university": 0.8, "kindergarten": 1.3, "school_primary": 1.2, "school_high": 1.1},
+  "target_min": {"grocery": 10, "kindergarten": 10, "school_primary": 15, "healthcare_center": 15, "pharmacy": 20,
+                 "school_high": 20, "dentistry": 30, "veterinary": 30, "hospital": 45, "university": 45},
+  "speed_kmh": {"walking": 5, "cycling": 15, "driving": 40},
+  "mode_factor": {"walking": 1.0, "cycling": 1.55, "driving": 1.85},
+  "unreach_ratio": 10.0,
+  "min_buildings_per_deso": 15,
+  "population": {
+    "_note": "Count the same residents as FAVE: urban DeSOs (SCB code letter C) inside the districts FAVE keeps. exclude_districts must match EXCLUDED_DISTRICTS in frontend/assets/js/models/districts.js.",
+    "urban_only": true,
+    "exclude_districts": ["stadsnära landsbygd", "växjö landsbygd", "gemla", "ingelstad", "braås", "rottne", "lammhult"]
+  },
+
+  "decisions": {
+    "mode":    ["walking", "cycling", "driving", "transit"],
+    "bundle":  ["daily", "essential", "all"],
+    "measure": ["gravity_k0.5", "gravity_k1", "gravity_k2", "time_mean", "time_worst", "cum_t0.75", "cum_t1", "cum_t1.5"],
+    "weights": ["equal", "priority"],
+    "need":    ["0.0", "0.5", "1.0"],
+    "unit":    ["building", "log_pop", "resident"]
+  },
+  "_optional_options": "Counting per district (each DeSO once) is implemented: add \"district\" to decisions.unit (2,304 versions). Off by default to keep the prototype's 1,728-version grid.",
+  "decision_labels": {"mode": "Travel mode", "bundle": "Which services", "measure": "Access measure",
+                      "weights": "Service weights", "need": "Need weighting", "unit": "Unit of analysis"},
+  "option_labels": {
+    "gravity_k0.5": "gravity κ×0.5", "gravity_k1": "gravity κ×1", "gravity_k2": "gravity κ×2",
+    "time_mean": "mean time", "time_worst": "worst service",
+    "cum_t0.75": "within target×0.75", "cum_t1": "within target×1", "cum_t1.5": "within target×1.5",
+    "0.0": "off", "0.5": "0.5", "1.0": "1", "district": "district (DeSO)"
+  },
+  "bundles": {
+    "daily": ["grocery", "pharmacy", "school_primary"],
+    "essential": ["grocery", "pharmacy", "healthcare_center", "school_primary", "kindergarten"],
+    "all": "*"
+  },
+  "fave_default": {"mode": "walking", "bundle": "all", "measure": "gravity_k1", "weights": "priority",
+                   "need": "0.5", "unit": "log_pop"},
+
+  "indices": ["gini", "ge2", "atkinson0.5", "conc_index"],
+
+  "verdicts": {
+    "worst": {"label": "District is among the worst-served", "share": 0.2},
+    "beyond": {"label": "District's residents are beyond the target time", "threshold": 1.0,
+               "_doc": "Absolute verdict: the district's mean (time / target) over the bundle, counted per the unit decision, is above `threshold`. Need weighting and the access measure do not enter it."},
+    "prorich": {"label": "Access favours richer residents", "index": "conc_index"},
+    "whatif": {"label": "The what-if scenario reduces inequality", "index": "ge2", "min_rel_change": 0.01,
+               "_doc": "True in a version when index(after) <= index(before) * (1 - min_rel_change). Added POIs keep the baked network distances of existing ones and are scored as straight line x the category's network/straight-line ratio (routingDetourFactor)."}
+  },
+
+  "beliefs": {
+    "egalitarian":     {"label": "Everyone equal (no need weighting)", "restrict": {"need": ["0.0"]}},
+    "prioritarian":    {"label": "Help the worst-off first (need weighting)", "restrict": {"need": ["0.5", "1.0"]}},
+    "sufficientarian": {"label": "Everyone needs a minimum (threshold measures)",
+                        "restrict": {"measure": ["cum_t0.75", "cum_t1", "cum_t1.5", "time_worst"]}},
+    "utilitarian":     {"label": "More opportunities is better (gravity measures)",
+                        "restrict": {"measure": ["gravity_k0.5", "gravity_k1", "gravity_k2"]}},
+    "persons":         {"label": "Count people, not buildings", "restrict": {"unit": ["resident", "log_pop"]}},
+    "places":          {"label": "Count places (every building once)", "restrict": {"unit": ["building"]}},
+    "districts":       {"label": "Count districts (every DeSO once)", "restrict": {"unit": ["district"]}},
+    "car_free":        {"label": "Judge for people without a car", "restrict": {"mode": ["walking", "cycling", "transit"]}},
+    "basic_needs":     {"label": "Only everyday basics count", "restrict": {"bundle": ["daily", "essential"]}}
+  },
+
+  "frames": {
+    "_doc": "PLACEHOLDER planner frames until real planners mark their acceptable options.",
+    "A": {"label": "Planner A", "beliefs": ["prioritarian", "car_free", "persons"]},
+    "B": {"label": "Planner B", "beliefs": ["egalitarian", "car_free", "persons", "utilitarian"]}
+  },
+
+  "layout": {"plain": {"X": ["measure", "weights", "unit"], "Y": ["mode", "bundle", "need"]}, "max_aspect": 3.0, "asp_time_limit_s": 15, "frame_weight": 5, "max_reasons": 200,
+             "families": [["measure", ["gravity_k0.5", "gravity_k1", "gravity_k2"]],
+                          ["measure", ["cum_t0.75", "cum_t1", "cum_t1.5"]],
+                          ["measure", ["time_mean", "time_worst"]]],
+             "ordinal":  [["need", ["0.0", "0.5", "1.0"]],
+                          ["measure", ["gravity_k0.5", "gravity_k1", "gravity_k2"]],
+                          ["measure", ["cum_t0.75", "cum_t1", "cum_t1.5"]]]}
+}

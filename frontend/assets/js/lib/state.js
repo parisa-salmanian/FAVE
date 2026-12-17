@@ -55,6 +55,7 @@ async function setInequalityUnit(unit, { recompute = true } = {}) {
   currentConcentrationIndex = null;
   currentWithinTarget = null;
   syncInequalityUnitButtons();
+  if (window.faveReasonGrid) window.faveReasonGrid.notifySettingChanged();   // moves FAVE's cell
   if (typeof applyWeightLock === 'function') applyWeightLock();
   if (typeof refreshLegend === 'function') refreshLegend();
   if (recompute && typeof recomputeFairnessAfterWhatIf === 'function') await recomputeFairnessAfterWhatIf();

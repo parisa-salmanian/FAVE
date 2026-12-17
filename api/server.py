@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from .ebm_service import router as ebm_router
 from .fairness_routes import router as fairness_router
 from .llm_routes import router as llm_router
+from .robustness.routes import router as robustness_router
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,7 @@ app = FastAPI(title="New Builds Explorer API", version="0.3")
 app.include_router(ebm_router)
 app.include_router(llm_router)
 app.include_router(fairness_router, prefix="/api")
+app.include_router(robustness_router)   # Reason Grid (verdict multiverse), local only
 
 # CORS: explicitly allow the frontend origin
 # origins = [

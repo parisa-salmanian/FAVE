@@ -23,3 +23,5 @@ frontend/assets/data/bldg_web.geojson filter=lfs diff=lfs merge=lfs -text
 frontend/assets/data/cities/*/access2sfca/*.json filter=lfs diff=lfs merge=lfs -text
 frontend/assets/data/cities/*/transit/*.json filter=lfs diff=lfs merge=lfs -text
 frontend/assets/data/cities/*/synthpop/*.json filter=lfs diff=lfs merge=lfs -text
+frontend/assets/data/cities/*/robustness/*.npz filter=lfs diff=lfs merge=lfs -text
+frontend/assets/data/cities/*/actassume/*.npz filter=lfs diff=lfs merge=lfs -text
